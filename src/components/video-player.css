@@ -13,7 +13,11 @@
 .vp-btn:hover { background: var(--navy-600); }
 .vp-play { background: var(--coral-500); color: var(--navy-800); min-width: 68px; height: 58px; }
 .vp-play:hover { background: var(--coral-400); }
-.vp-rates { display: flex; gap: 4px; margin-left: 6px; }
+.vp-frame { gap: 4px; padding: 0 12px; white-space: nowrap; }
+/* Speed choices sit in their own labelled box so they read as one setting. Label ice-300 on navy-900 11.6:1. */
+.vp-speed { display: flex; align-items: center; gap: 10px; border: 1.5px solid var(--navy-600); border-radius: 12px; padding: 5px 6px 5px 12px; margin-left: 6px; }
+.vp-speed-l { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ice-300); white-space: nowrap; }
+.vp-rates { display: flex; gap: 4px; }
 .vp-rate { min-width: 52px; height: 44px; border-radius: 10px; border: 1.5px solid var(--navy-600); background: transparent; color: var(--ice-100); font-weight: 700; font-size: 14px; cursor: pointer; padding: 0 10px; }
 .vp-rate[aria-pressed='true'] { background: var(--ice-100); color: var(--navy-800); border-color: var(--ice-100); }
 .vp-loop { margin-left: auto; }
@@ -23,6 +27,6 @@
 .vp-failed p { margin: 0 0 10px; }
 .vp-failed .btn { color: var(--ice-100); border-color: var(--navy-600); }
 @media (max-width: 520px) {
-  .vp-rates { margin-left: 0; }
+  .vp-speed { margin-left: 0; flex-wrap: wrap; }
   .vp-loop { margin-left: 0; }
 }

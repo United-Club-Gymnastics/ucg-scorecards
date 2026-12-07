@@ -50,3 +50,16 @@
   .adm-picks { grid-template-columns: 1fr 1fr; }
   .adm-meet { grid-column: 1 / -1; }
 }
+
+/* Meet picker and the Scorecard photos / Inquiries tabs. */
+.adm-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; margin-bottom: 16px; }
+.adm-top .adm-meet { flex: 1 1 260px; max-width: 420px; }
+.adm-tabs .tab { min-height: 44px; padding: 0 20px; font-size: 15px; }
+.adm-tabbar-actions { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+/* Inquiry setup popup. */
+.adm-modal { width: min(660px, 100%); }
+.adm-modal:focus { outline: none; }
+.adm-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.adm-modal-head h2 { font-size: 24px; margin: 0; }
+.adm-modal h3 { font-size: 15px; margin: 16px 0 6px; }
+.adm-modal p { margin: 0 0 10px; }
