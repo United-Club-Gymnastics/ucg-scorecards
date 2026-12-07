@@ -1,7 +1,7 @@
 // The judge's video player: play/pause, one frame back or forward, ±2 s, speeds down to 0.1×, a scrubber and loop. Big touch
 // targets for a tablet; on a laptop Space plays/pauses, ← → step a frame, Shift+← → jump 2 s (while the player has focus).
 // The frame length is measured from the frames the browser shows while it plays (requestVideoFrameCallback), else 1/30 s.
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { clampTime, clock, DEFAULT_FRAME, frameDuration, frameIndex, JUMP_SECONDS, RATES, rateLabel, stepTarget } from '../lib/frames';
 import './video-player.css';
 
@@ -21,6 +21,7 @@ export default function VideoPlayer({ src, title, onPlay }: { src: string; title
   const [failed, setFailed] = useState(false);
   const samples = useRef<number[]>([]);
   const played = useRef(false);
+  const speedId = useId();
 
   // Follow every frame shown (smooth clock while playing and after each seek), measuring the frame length on the way.
   useEffect(() => {
@@ -107,26 +108,31 @@ export default function VideoPlayer({ src, title, onPlay }: { src: string; title
 
       <div className="vp-controls">
         <button type="button" className="vp-btn" onClick={() => jump(-1)} aria-label="Back 2 seconds">−2s</button>
-        <button type="button" className="vp-btn" onClick={() => step(-1)} aria-label="Back one frame">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 5 9 12l10 7z" /><path d="M5 5v14" /></svg>
+        <button type="button" className="vp-btn vp-frame" onClick={() => step(-1)} aria-label="Back one frame">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+          <span>1 frame</span>
         </button>
         <button type="button" className="vp-btn vp-play" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>
           {playing
             ? <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M8 5v14" /><path d="M16 5v14" /></svg>
             : <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>}
         </button>
-        <button type="button" className="vp-btn" onClick={() => step(1)} aria-label="Forward one frame">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 5 10 7-10 7z" /><path d="M19 5v14" /></svg>
+        <button type="button" className="vp-btn vp-frame" onClick={() => step(1)} aria-label="Forward one frame">
+          <span>1 frame</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
         </button>
         <button type="button" className="vp-btn" onClick={() => jump(1)} aria-label="Forward 2 seconds">+2s</button>
-        <div className="vp-rates" role="group" aria-label="Playback speed">
-          {RATES.map((r) => (
-            <button key={r} type="button" className="vp-rate" aria-pressed={rate === r} onClick={() => pickRate(r)}>{rateLabel(r)}</button>
-          ))}
+        <div className="vp-speed" role="group" aria-labelledby={speedId}>
+          <span id={speedId} className="vp-speed-l">Video speed</span>
+          <div className="vp-rates">
+            {RATES.map((r) => (
+              <button key={r} type="button" className="vp-rate" aria-pressed={rate === r} onClick={() => pickRate(r)}>{rateLabel(r)}</button>
+            ))}
+          </div>
         </div>
         <button type="button" className="vp-rate vp-loop" aria-pressed={loop} onClick={() => setLoop((l) => !l)}>Loop</button>
       </div>
-      <p className="vp-hint">Tap the video to play or pause. The frame buttons pause first and move one frame. On a laptop: Space, ← and →.</p>
+      <p className="vp-hint">Tap the video to play or pause. The “1 frame” buttons pause the video and move one frame back or forward. On a laptop: Space, ← and →.</p>
     </div>
   );
 }

@@ -42,6 +42,9 @@ export default function InquiryPage() {
 type Load<T> = { ok: true; value: T } | { ok: false } | null;
 
 function InquiryScreen({ meetId, number, by }: { meetId: string; number: string; by: string }) {
+  // Opened from the Inquiries tab on the admin page: go back there rather than to the staff queue page.
+  const came = useLocation().state as { from?: string; tab?: string } | null;
+  const back = came?.from === 'admin' ? `/?tab=${came.tab === 'photos' ? 'photos' : 'inquiries'}` : `/q/${encodeURIComponent(meetId)}`;
   const [form, setForm] = useState<Load<FormRecord | null>>(null);
   const [inq, setInq] = useState<Load<Inquiry | null>>(null);
   const [videos, setVideos] = useState<InquiryVideo[]>([]);
@@ -69,7 +72,7 @@ function InquiryScreen({ meetId, number, by }: { meetId: string; number: string;
       <h1 className="display inq-h">Inquiry {number}</h1>
       {status && <span className={`st ${status}`}>{STATUS_LABEL[status]}</span>}
       {fresh && <span className="st new">New video</span>}
-      <span className="inq-links"><Link to={`/q/${encodeURIComponent(meetId)}`}>Inquiry queue</Link></span>
+      <span className="inq-links"><Link to={back}>{came?.tab === 'photos' ? 'Scorecard photos' : 'Inquiry queue'}</Link></span>
     </header>
   );
 

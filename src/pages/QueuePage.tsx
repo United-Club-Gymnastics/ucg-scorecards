@@ -22,10 +22,16 @@ export default function QueuePage() {
   if (staff.state === 'loading') return <main className="inq"><p role="status">Checking this device…</p></main>;
   if (staff.state === 'error') return <main className="inq"><p className="inq-banner err" role="alert">Could not reach the server. Check the signal and reload.</p></main>;
   if (staff.state === 'not') return <main className="inq"><p className="inq-banner warn" role="alert"><b>Staff only.</b> Scan the Staff QR at the rules desk first, then open the queue again.</p></main>;
-  return <Queue meetId={meetId} />;
+  return (
+    <main className="inq wide">
+      <Queue meetId={meetId} />
+    </main>
+  );
 }
 
-function Queue({ meetId }: { meetId: string }) {
+/** The queue itself: on its own page for staff devices, and as the Inquiries tab on the admin page (`embedded`: no heading,
+ *  and each inquiry remembers to come back to that tab). */
+export function Queue({ meetId, embedded = false }: { meetId: string; embedded?: boolean }) {
   const [rows, setRows] = useState<Map<string, Inquiry> | null>(null);
   const [videos, setVideos] = useState<Map<string, InquiryVideo>>(new Map());
   const [failed, setFailed] = useState(false);
@@ -81,14 +87,16 @@ function Queue({ meetId }: { meetId: string }) {
   }, [need]);
 
   const list = queueOrder(shown, tab);
-  const go = () => { const n = readNumber(open); if (n) navigate(`/i/${encodeURIComponent(meetId)}/${n}`); };
+  const go = () => { const n = readNumber(open); if (n) navigate(`/i/${encodeURIComponent(meetId)}/${n}`, { state: embedded ? { from: 'admin', tab: 'inquiries' } : undefined }); };
 
   return (
-    <main className="inq wide">
-      <header className="inq-top">
-        <span className="inq-eyebrow">{meetName || 'UCG'}</span>
-        <h1 className="display inq-h">Inquiries</h1>
-      </header>
+    <>
+      {!embedded && (
+        <header className="inq-top">
+          <span className="inq-eyebrow">{meetName || 'UCG'}</span>
+          <h1 className="display inq-h">Inquiries</h1>
+        </header>
+      )}
       {failed && <p className="inq-banner err" role="alert">Lost the connection — still trying every 10 seconds.</p>}
       {need > 0 && (
         <div className="q-alert" role="status" aria-live="polite">
@@ -119,7 +127,7 @@ function Queue({ meetId }: { meetId: string }) {
           const when = i.status === 'scoring' ? i.judgeDoneAt : i.status === 'done' ? i.closedAt : i.checkedInAt;
           return (
             <li key={i.number}>
-              <Link className="q-row" to={`/i/${encodeURIComponent(meetId)}/${i.number}`}>
+              <Link className="q-row" to={`/i/${encodeURIComponent(meetId)}/${i.number}`} state={embedded ? { from: 'admin', tab: 'inquiries' } : undefined}>
                 <span className="q-num">{i.number}</span>
                 <span className="q-who">
                   <b>{i.athlete}</b> · {i.club}<br />
@@ -137,6 +145,6 @@ function Queue({ meetId }: { meetId: string }) {
           );
         })}
       </ul>
-    </main>
+    </>
   );
 }

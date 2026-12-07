@@ -66,7 +66,7 @@ describe('admin view', () => {
     auth.user = { email: 'helper@example.com', emailVerified: true, isAnonymous: false };
     store.isListedAdmin.mockResolvedValue(true);
     open();
-    expect(await screen.findByRole('heading', { name: 'Scorecard photos' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Scorecards' })).toBeInTheDocument();
     expect(store.isListedAdmin).toHaveBeenCalledWith('helper@example.com');
   });
 

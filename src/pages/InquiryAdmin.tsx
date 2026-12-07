@@ -1,17 +1,53 @@
-// The Inquiries card on the Scorecard photos page (admins): the Staff QR, printing numbered forms, the queue link — and, for
-// the scorecard on screen, any inquiries filed against it.
-import { useEffect, useState } from 'react';
+// The Inquiries tab on the admin page: the queue, with Setup (the Staff QR and printing numbered forms) in a popup — and, for
+// the scorecard on screen in the Scorecard photos tab, any inquiries filed against it.
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QrCode from '../components/QrCode';
 import Select from '../components/Select';
 import type { Discipline } from '../lib/apparatus';
 import { DISCIPLINE_NAME, formatNumber, MAX_PRINT, outcomeText, STATUS_LABEL, staffUrl, type Inquiry } from '../lib/inquiry';
 import { countStaffDevices, inquiriesForSheet, loadStaffCode, printedNumbers, resetStaffCode } from '../lib/inquiry-store';
+import { Queue } from './QueuePage';
 import './inquiry.css';
 
 const enc = encodeURIComponent;
 
-export default function InquiryAdmin({ meetId }: { meetId: string }) {
+export default function InquiriesTab({ meetId }: { meetId: string }) {
+  const [setup, setSetup] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <div className="adm-tabbar-actions">
+        <button ref={opener} type="button" className="btn ghost" aria-haspopup="dialog" onClick={() => setSetup(true)}>Setup: Staff QR &amp; print forms</button>
+      </div>
+      <Queue meetId={meetId} embedded />
+      {setup && <SetupDialog meetId={meetId} onClose={() => { setSetup(false); opener.current?.focus(); }} />}
+    </>
+  );
+}
+
+function SetupDialog({ meetId, onClose }: { meetId: string; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.focus();
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="modal-veil" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div ref={box} className="modal adm-modal" role="dialog" aria-modal="true" aria-labelledby="adm-setup" tabIndex={-1}>
+        <div className="adm-modal-head">
+          <h2 id="adm-setup" className="display">Inquiry setup</h2>
+          <button type="button" className="btn ghost small" onClick={onClose}>Close</button>
+        </div>
+        <InquirySetup meetId={meetId} />
+      </div>
+    </div>
+  );
+}
+
+function InquirySetup({ meetId }: { meetId: string }) {
   const [code, setCode] = useState<string | null>(null);
   const [devices, setDevices] = useState<number | null>(null);
   const [printed, setPrinted] = useState<Record<Discipline, string[]> | null>(null);
@@ -44,10 +80,8 @@ export default function InquiryAdmin({ meetId }: { meetId: string }) {
   }
 
   return (
-    <section className="adm-card" aria-labelledby="adm-inq">
-      <h2 id="adm-inq" className="display">Inquiries</h2>
+    <>
       {failed && <p className="adm-banner err" role="alert">Could not load the inquiry settings. Reload the page to try again.</p>}
-      <p><Link className="btn primary" to={`/q/${enc(meetId)}`}>Open the inquiry queue</Link></p>
 
       <h3>Staff QR</h3>
       <p className="inq-muted">Staff scan it once to set up their phone or tablet for inquiries. Keep it at the rules desk and the judges’ tables — not on public walls.</p>
@@ -90,7 +124,7 @@ export default function InquiryAdmin({ meetId }: { meetId: string }) {
           : <span className="adm-banner warn" role="status">Pick a first number from 1 and up to {MAX_PRINT} forms (numbers stop at 9999).</span>}
       </p>
       <p className="inq-muted">Reprinting a number keeps its codes, so either copy’s stub still works.</p>
-    </section>
+    </>
   );
 }
 
@@ -110,7 +144,7 @@ export function SheetInquiries({ meetId, sessionId, event, squad }: { meetId: st
       <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
         {rows.map((i) => (
           <li key={i.number}>
-            <Link to={`/i/${enc(meetId)}/${i.number}`}>Inquiry {i.number}</Link> · {i.athlete} · {STATUS_LABEL[i.status]}{i.status === 'done' ? ` — ${outcomeText(i)}` : ''}
+            <Link to={`/i/${enc(meetId)}/${i.number}`} state={{ from: 'admin', tab: 'photos' }}>Inquiry {i.number}</Link> · {i.athlete} · {STATUS_LABEL[i.status]}{i.status === 'done' ? ` — ${outcomeText(i)}` : ''}
           </li>
         ))}
       </ul>
