@@ -104,3 +104,84 @@ describe('viewing photos', () => {
     }
   });
 });
+
+// --- inquiries -------------------------------------------------------------------------------------------------------
+
+describe('inquiry form photos and videos', () => {
+  const N = '0142';
+  const KEY = 'k3y456';
+  const form = (file = 'intake-20261024T153012Z-abc123.jpg', number = N) => `inquiries/${M}/${number}/form/${file}`;
+  const video = (file = '20261024T153012Z-abc123.mp4', key = KEY, number = N) => `inquiries/${M}/${number}/videos/${key}/${file}`;
+  const MP4 = { contentType: 'video/mp4' };
+  const staff = (): FirebaseStorage => env.authenticatedContext('staff-1', { firebase: { sign_in_provider: 'anonymous' } }).storage();
+  const clip = () => new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]);
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `meets/${M}/inquiryForms/${N}`), { discipline: 'WAG', key: KEY });
+      await setDoc(doc(ctx.firestore(), `meets/${M}/staffDevices/staff-1`), { code: 'abcdefabcdef', name: 'Sam' });
+      await uploadBytes(ref(ctx.storage(), form('intake-20261024T120000Z-seeded.jpg')), jpeg(), JPEG);
+      await uploadBytes(ref(ctx.storage(), video('20261024T120000Z-seeded.mov')), clip(), { contentType: 'video/quicktime' });
+    });
+  });
+
+  test('anyone signed in with the stub key can add a video; the uploader cannot read it back', async () => {
+    await assertSucceeds(uploadBytes(ref(anon(), video()), clip(), MP4));
+    await assertSucceeds(uploadBytes(ref(anon(), video('20261024T153013Z-abc124.mov')), clip(), { contentType: 'video/quicktime' }));
+    await assertFails(getBytes(ref(anon(), video('20261024T120000Z-seeded.mov'))));
+    await assertFails(listAll(ref(anon(), `inquiries/${M}/${N}/videos/${KEY}`)));
+  });
+
+  test('a wrong key, an unprinted number, signed out, or not a video is refused', async () => {
+    await assertFails(uploadBytes(ref(anon(), video(undefined, 'zzzzzz')), clip(), MP4));
+    await assertFails(uploadBytes(ref(anon(), video(undefined, KEY, '0999')), clip(), MP4));
+    await assertFails(uploadBytes(ref(nobody(), video()), clip(), MP4));
+    await assertFails(uploadBytes(ref(anon(), video()), clip(), { contentType: 'text/html' }));
+    await assertFails(uploadBytes(ref(anon(), video('20261024T153012Z-abc123.html')), clip(), MP4));
+    await assertFails(uploadBytes(ref(anon(), video('clip.mp4')), clip(), MP4));
+    await assertFails(uploadBytes(ref(anon(), video()), clip(), { ...MP4, customMetadata: { x: '1' } }));
+  });
+
+  test('a video can never be overwritten', async () => {
+    await assertFails(uploadBytes(ref(anon(), video('20261024T120000Z-seeded.mov')), clip(), { contentType: 'video/quicktime' }));
+    await assertFails(uploadBytes(ref(domainAdmin(), video('20261024T120000Z-seeded.mov')), clip(), { contentType: 'video/quicktime' }));
+  });
+
+  test('staff add form photos for a printed number; others cannot', async () => {
+    await assertSucceeds(uploadBytes(ref(staff(), form()), jpeg(), JPEG));
+    await assertSucceeds(uploadBytes(ref(domainAdmin(), form('final-20261024T160000Z-abc123.jpg')), jpeg(), JPEG));
+    await assertFails(uploadBytes(ref(anon(), form('final-20261024T160001Z-abc123.jpg')), jpeg(), JPEG));
+    await assertFails(uploadBytes(ref(staff(), form(undefined, '0999')), jpeg(), JPEG));
+    await assertFails(uploadBytes(ref(staff(), form('other-20261024T153012Z-abc123.jpg')), jpeg(), JPEG));
+    await assertFails(uploadBytes(ref(staff(), form('intake-20261024T120000Z-seeded.jpg')), jpeg(), JPEG));
+    await assertFails(uploadBytes(ref(staff(), form()), jpeg(), { contentType: 'image/png' }));
+  });
+
+  test('staff and admins view and list; only admins delete', async () => {
+    for (const s of [staff(), domainAdmin(), listedAdmin()]) {
+      await assertSucceeds(getBytes(ref(s, video('20261024T120000Z-seeded.mov'))));
+      await assertSucceeds(listAll(ref(s, `inquiries/${M}/${N}/form`)));
+    }
+    await assertFails(deleteObject(ref(staff(), form('intake-20261024T120000Z-seeded.jpg'))));
+    await assertSucceeds(deleteObject(ref(domainAdmin(), form('intake-20261024T120000Z-seeded.jpg'))));
+  });
+
+  test('staff of one meet see nothing of another meet', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await uploadBytes(ref(ctx.storage(), `inquiries/other-meet/${N}/form/intake-20261024T120000Z-seeded.jpg`), jpeg(), JPEG);
+    });
+    await assertFails(getBytes(ref(staff(), `inquiries/other-meet/${N}/form/intake-20261024T120000Z-seeded.jpg`)));
+    await assertFails(listAll(ref(staff(), `scorecards/other-meet`)));
+  });
+
+  test('staff may view scorecard photos but not delete them; outsiders and uploaders see nothing', async () => {
+    const seeded = path('TR/A/1', '20261024T120000Z-seeded.jpg');
+    await assertSucceeds(getBytes(ref(staff(), seeded)));
+    await assertSucceeds(listAll(ref(staff(), `scorecards/${M}/${S}/TR/A`)));
+    await assertFails(deleteObject(ref(staff(), seeded)));
+    for (const s of [anon(), outsider()]) {
+      await assertFails(getBytes(ref(s, video('20261024T120000Z-seeded.mov'))));
+      await assertFails(listAll(ref(s, `inquiries/${M}/${N}/form`)));
+    }
+  });
+});

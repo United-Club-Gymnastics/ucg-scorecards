@@ -1,0 +1,224 @@
+// The Rules Rep checks a paper inquiry form in (or corrects one): eligible, which athlete and scorecard, what the athlete
+// circled, and a photo of the form. The athlete comes from Lineups' published sheets (search by name or club); "Enter by hand"
+// covers anyone not on them, picking the scorecard from the session's sheet list.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Select from '../components/Select';
+import type { Discipline } from '../lib/apparatus';
+import { shrinkPhoto } from '../lib/image';
+import { CATEGORIES, DISCIPLINE_NAME, formPhotoPath, type Inquiry } from '../lib/inquiry';
+import { checkIn, editDetails, loadRoster, uploadFormPhoto } from '../lib/inquiry-store';
+import { searchRoster, type RosterEntry } from '../lib/roster';
+import { eventName, sessionTitle, squadLabel, type SheetList } from '../lib/sheet';
+import { loadSheetLists } from '../lib/store';
+
+interface Props {
+  meetId: string;
+  number: string;
+  discipline: Discipline;
+  by: string;
+  /** Correcting an inquiry already checked in. */
+  existing?: Inquiry;
+  onDone: (routing: string) => void;
+  onCancel?: () => void;
+}
+
+const sheetId = (s: { event: string; squad: string }) => `${s.event}\u0000${s.squad}`;
+
+/** Where the paper goes next (2026 process): WAG to the Head Bars judge's folder; MAG and T&T to the event judge. */
+function routing(discipline: Discipline, title: string, event: string): string {
+  const gym = title.split(' – ')[1] ?? '';
+  const where = gym ? ` in ${gym}` : '';
+  if (discipline === 'WAG') return `Take the paper to the Head Bars judge${where} (folder at the bars table).`;
+  return `Take the paper to the ${eventName(discipline, event)} judge${where}.`;
+}
+
+export default function CheckInForm({ meetId, number, discipline, by, existing, onDone, onCancel }: Props) {
+  const editing = !!existing;
+  const [filled, setFilled] = useState(editing);
+  const [notExecution, setNotExecution] = useState(editing);
+  const [roster, setRoster] = useState<RosterEntry[] | null>(null);
+  const [rosterFailed, setRosterFailed] = useState(false);
+  const [lists, setLists] = useState<SheetList[] | null>(null);
+  const [q, setQ] = useState('');
+  const [picked, setPicked] = useState<RosterEntry | null>(null);
+  const [sheet, setSheet] = useState('');
+  const [byHand, setByHand] = useState(existing?.byHand ?? false);
+  const [hand, setHand] = useState({ name: existing?.byHand ? existing.athlete : '', club: existing?.byHand ? existing.club : '', session: existing?.byHand ? existing.sessionId : '', event: existing?.byHand ? existing.event : '', squad: existing?.byHand ? existing.squad : '' });
+  const [cats, setCats] = useState<string[]>(existing?.categories ?? []);
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const camera = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let live = true;
+    loadRoster(meetId).then((r) => {
+      if (!live) return;
+      const mine = r.filter((e) => e.discipline === discipline);
+      setRoster(mine);
+      if (existing && !existing.byHand) {
+        const match = mine.find((e) => e.name === existing.athlete && e.club === existing.club && e.sessionId === existing.sessionId);
+        if (match) { setPicked(match); setSheet(sheetId(existing)); } else setByHand(true);
+      }
+    }, () => { if (live) { setRosterFailed(true); setRoster([]); } });
+    loadSheetLists(meetId).then((l) => live && setLists(l.filter((x) => x.discipline === discipline)), () => live && setLists([]));
+    return () => { live = false; };
+  }, [meetId, discipline, existing]);
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
+
+  const results = useMemo(() => (roster && !picked ? searchRoster(roster, q, discipline) : []), [roster, q, picked, discipline]);
+  const handList = lists?.find((l) => l.sessionId === hand.session);
+  const handEvents = handList ? [...new Set(handList.sheets.map((s) => s.event))] : [];
+  const handSquads = handList ? [...new Set(handList.sheets.filter((s) => s.event === hand.event).map((s) => s.squad))] : [];
+
+  // What gets saved: the picked athlete's chosen scorecard, or what was entered by hand.
+  const target = byHand
+    ? (hand.name.trim() && handList && hand.event && hand.squad
+      ? { athlete: hand.name.trim(), club: hand.club.trim(), sessionId: handList.sessionId, sessionTitle: sessionTitle(handList), event: hand.event, squad: hand.squad }
+      : null)
+    : (picked && sheet
+      ? (() => { const s = picked.sheets.find((x) => sheetId(x) === sheet)!; return { athlete: picked.name, club: picked.club, sessionId: picked.sessionId, sessionTitle: picked.sessionTitle, event: s.event, squad: s.squad }; })()
+      : null);
+  const ready = filled && notExecution && !!target && cats.length > 0 && (editing || !!photo);
+
+  async function takePhoto(file: File) {
+    setError('');
+    try {
+      const blob = await shrinkPhoto(file);
+      setPhoto((old) => { if (old) URL.revokeObjectURL(old.url); return { blob, url: URL.createObjectURL(blob) }; });
+    } catch {
+      setError('Could not read that photo. Take it again.');
+    }
+  }
+
+  async function submit() {
+    if (!ready || !target) return;
+    setBusy(true);
+    setError('');
+    try {
+      if (photo) await uploadFormPhoto(formPhotoPath(meetId, number, 'intake', new Date()), photo.blob);
+      if (editing) await editDetails(meetId, number, { ...target, categories: cats, byHand });
+      else await checkIn(meetId, { number, discipline, ...target, categories: cats, byHand, by });
+      onDone(routing(discipline, target.sessionTitle, target.event));
+    } catch (e) {
+      const code = (e as { code?: string }).code ?? '';
+      setError(code.includes('permission') || code.includes('unauthorized')
+        ? 'The server refused this. This device may no longer be unlocked — scan the Staff QR again.'
+        : 'Could not save. Check the signal and try again.');
+      setBusy(false);
+    }
+  }
+
+  const toggleCat = (c: string) => setCats((cs) => (cs.includes(c) ? cs.filter((x) => x !== c) : [...cs, c]));
+
+  return (
+    <>
+      {!editing && (
+        <section className="inq-card">
+          <h2>1. Is it eligible?</h2>
+          <div className="inq-checks">
+            <label><input type="checkbox" checked={filled} onChange={(e) => setFilled(e.target.checked)} />Athlete’s part of the form is filled out completely</label>
+            <label><input type="checkbox" checked={notExecution} onChange={(e) => setNotExecution(e.target.checked)} />Not inquiring about execution</label>
+          </div>
+        </section>
+      )}
+
+      <section className="inq-card">
+        <h2>{editing ? 'Athlete' : '2. Athlete'}</h2>
+        {!byHand && (
+          <>
+            {picked ? (
+              <div className="inq-picked">
+                <b>{picked.name}</b> · {picked.club}<br />{picked.sessionTitle}
+                <div style={{ marginTop: 8 }}><button type="button" className="btn ghost small" onClick={() => { setPicked(null); setSheet(''); }}>Change athlete</button></div>
+              </div>
+            ) : (
+              <>
+                <label className="inq-field">
+                  <span>Search by name or club</span>
+                  <input className="inq-input" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" placeholder="e.g. Ellis" inputMode="search" />
+                </label>
+                {roster === null && <p role="status" className="inq-muted">Loading the published sheets…</p>}
+                {roster && roster.length === 0 && (
+                  <p className="inq-banner warn" role="status">{rosterFailed ? 'Could not load the published sheets.' : `No ${DISCIPLINE_NAME[discipline]} sheets have been published in Lineups yet.`} Enter the athlete by hand.</p>
+                )}
+                {q.trim().length >= 2 && roster && roster.length > 0 && results.length === 0 && <p className="inq-muted" role="status">No one matches “{q.trim()}”. Check the spelling, or enter by hand.</p>}
+                {results.length > 0 && (
+                  <ul className="inq-results" aria-label="Matching athletes">
+                    {results.map((r) => (
+                      <li key={`${r.sessionId}|${r.name}|${r.club}`}>
+                        <button type="button" className="inq-result" onClick={() => { setPicked(r); setSheet(r.sheets.length === 1 ? sheetId(r.sheets[0]) : ''); }}>
+                          <b>{r.name}</b> — {r.club}<br /><span className="inq-muted">{r.sessionTitle}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+            {picked && (
+              <>
+                <h2 style={{ marginTop: 14 }}>Event</h2>
+                <div className="inq-chips" role="group" aria-label="Event">
+                  {picked.sheets.map((s) => (
+                    <button key={sheetId(s)} type="button" className="inq-chip" aria-pressed={sheet === sheetId(s)} onClick={() => setSheet(sheetId(s))}>
+                      {eventName(discipline, s.event)} · {squadLabel(s.event, s.squad)}
+                    </button>
+                  ))}
+                </div>
+                {sheet && <p className="inq-muted" style={{ marginTop: 8 }}>Links this inquiry to that scorecard.</p>}
+              </>
+            )}
+            <button type="button" className="btn ghost small" style={{ marginTop: 12 }} onClick={() => setByHand(true)}>Enter by hand</button>
+          </>
+        )}
+        {byHand && (
+          <>
+            <label className="inq-field"><span>Athlete name</span><input className="inq-input" value={hand.name} maxLength={120} onChange={(e) => setHand({ ...hand, name: e.target.value })} /></label>
+            <label className="inq-field"><span>Club</span><input className="inq-input" value={hand.club} maxLength={120} onChange={(e) => setHand({ ...hand, club: e.target.value })} /></label>
+            <div className="inq-field"><span>Session</span>
+              <Select aria-label="Session" value={hand.session} placeholder={lists ? (lists.length ? 'Choose…' : 'No sessions') : 'Loading…'} disabled={!lists?.length}
+                onChange={(v) => setHand({ ...hand, session: v, event: '', squad: '' })}
+                options={(lists ?? []).map((l) => ({ value: l.sessionId, label: sessionTitle(l) }))} />
+            </div>
+            <div className="inq-field"><span>Event</span>
+              <Select aria-label="Event" value={hand.event} placeholder="Choose…" disabled={!handList}
+                onChange={(v) => setHand({ ...hand, event: v, squad: '' })}
+                options={handEvents.map((e) => ({ value: e, label: eventName(discipline, e) }))} />
+            </div>
+            <div className="inq-field"><span>{hand.event === 'SY' ? 'Flight' : 'Squad'}</span>
+              <Select aria-label="Squad" value={hand.squad} placeholder="Choose…" disabled={!hand.event}
+                onChange={(v) => setHand({ ...hand, squad: v })}
+                options={handSquads.map((s) => ({ value: s, label: squadLabel(hand.event, s) }))} />
+            </div>
+            {roster && roster.length > 0 && <button type="button" className="btn ghost small" onClick={() => setByHand(false)}>Search the published sheets instead</button>}
+          </>
+        )}
+      </section>
+
+      <section className="inq-card">
+        <h2>{editing ? 'Inquiring about' : '3. What are they inquiring about?'}</h2>
+        <p className="inq-muted">Tap everything the athlete circled ({DISCIPLINE_NAME[discipline]} form).</p>
+        <div className="inq-chips" role="group" aria-label="Inquiring about">
+          {CATEGORIES[discipline].map((c) => <button key={c} type="button" className="inq-chip" aria-pressed={cats.includes(c)} onClick={() => toggleCat(c)}>{c}</button>)}
+        </div>
+      </section>
+
+      <section className="inq-card">
+        <h2>{editing ? 'Another photo of the form (optional)' : '4. Photo of the form'}</h2>
+        <input ref={camera} className="inq-file" type="file" accept="image/*" capture="environment" tabIndex={-1} aria-hidden="true"
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void takePhoto(f); }} />
+        {photo && <img className="inq-thumb" src={photo.url} alt={`Photo of inquiry form ${number}`} style={{ marginBottom: 10 }} />}
+        <button type="button" className={photo ? 'btn ghost' : 'btn primary inq-big'} onClick={() => camera.current?.click()}>{photo ? 'Retake' : 'Take photo'}</button>
+      </section>
+
+      {error && <p className="inq-banner err" role="alert">{error}</p>}
+      <div className="inq-row" style={{ marginBottom: 20 }}>
+        <button type="button" className="btn primary inq-big" disabled={!ready || busy} onClick={() => void submit()}>
+          {busy ? 'Saving…' : editing ? 'Save changes' : 'Check in · send to judge'}
+        </button>
+        {onCancel && <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>}
+      </div>
+    </>
+  );
+}

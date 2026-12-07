@@ -1,0 +1,28 @@
+/* The judge's video player: dark so the video stands out. Text pairs (WCAG AA): ice-100 on navy-900 15.6:1; ice-300 hint on
+   navy-900 11.6:1; navy-800 on coral-500 (play) 4.8:1; navy-800 on ice-100 (chosen speed) 13.0:1; ice-100 on navy-700 (buttons)
+   10.6:1; button borders navy-600 on navy-900 (UI ≥ 3:1 not needed: the button fill differs from the panel). */
+.vp { background: var(--navy-900); color: var(--ice-100); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.vp:focus-visible { outline: 3px solid var(--coral-500); outline-offset: 2px; }
+.vp-stage { position: relative; background: #000; border-radius: var(--radius-sm); overflow: hidden; }
+.vp-video { display: block; width: 100%; max-height: 70vh; background: #000; cursor: pointer; }
+.vp-clock { position: absolute; left: 10px; top: 10px; background: rgba(21, 33, 44, .85); color: var(--ice-100); border-radius: 8px; padding: 4px 10px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
+.vp-scrub { display: flex; align-items: center; gap: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.vp-scrub input { flex: 1; height: 32px; accent-color: var(--coral-500); min-width: 0; }
+.vp-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vp-btn { min-width: 52px; height: 52px; border-radius: 12px; border: none; background: var(--navy-700); color: var(--ice-100); font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0 10px; }
+.vp-btn:hover { background: var(--navy-600); }
+.vp-play { background: var(--coral-500); color: var(--navy-800); min-width: 68px; height: 58px; }
+.vp-play:hover { background: var(--coral-400); }
+.vp-rates { display: flex; gap: 4px; margin-left: 6px; }
+.vp-rate { min-width: 52px; height: 44px; border-radius: 10px; border: 1.5px solid var(--navy-600); background: transparent; color: var(--ice-100); font-weight: 700; font-size: 14px; cursor: pointer; padding: 0 10px; }
+.vp-rate[aria-pressed='true'] { background: var(--ice-100); color: var(--navy-800); border-color: var(--ice-100); }
+.vp-loop { margin-left: auto; }
+.vp-btn:focus-visible, .vp-rate:focus-visible { outline: 3px solid var(--coral-500); outline-offset: 2px; }
+.vp-hint { margin: 0; font-size: 12.5px; color: var(--ice-300); }
+.vp-failed { color: var(--ice-100); }
+.vp-failed p { margin: 0 0 10px; }
+.vp-failed .btn { color: var(--ice-100); border-color: var(--navy-600); }
+@media (max-width: 520px) {
+  .vp-rates { margin-left: 0; }
+  .vp-loop { margin-left: 0; }
+}

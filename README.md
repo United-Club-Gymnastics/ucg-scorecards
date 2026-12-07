@@ -22,3 +22,10 @@ npm run build
    rules: accept).
 6. Retention: `gcloud storage buckets update gs://ucg-lineups.firebasestorage.app --lifecycle-file=storage-lifecycle.json`.
 7. DNS: CNAME `scorecards` → `united-club-gymnastics.github.io`; then repo Settings → Pages → custom domain + Enforce HTTPS.
+
+## Score inquiries (going live, each step needs Julia's go-ahead)
+
+1. Merge ucg-lineups' `inquiry-rules` PR and deploy its Firestore rules (in ucg-lineups): `npx firebase deploy --only firestore:rules`.
+2. Here: `npx firebase deploy --only storage --project ucg-lineups` (adds the inquiry photo/video rules).
+3. Retention: rerun step 6 above (`storage-lifecycle.json` now also covers `inquiries/`).
+4. Per meet, on Scorecard photos → Inquiries: **Make Staff QR**, print it, and print the numbered forms.
