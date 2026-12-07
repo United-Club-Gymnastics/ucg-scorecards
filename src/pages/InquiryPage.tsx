@@ -1,0 +1,291 @@
+// `#/i/<meetId>/<number>`: the QR at the top of a paper inquiry form. Staff only. A form not yet checked in opens the Rules
+// Rep's check-in; after that the same page serves the judge (videos with slow motion and frame stepping, the form photo, the
+// scorecard photo, "Done") and scoring (photograph the completed form, record the outcome). It asks the server again every
+// 15 seconds, so a video the athlete adds shows up on its own.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import VideoPlayer from '../components/VideoPlayer';
+import type { Discipline } from '../lib/apparatus';
+import { shrinkPhoto } from '../lib/image';
+import {
+  clockTime, DISCIPLINE_NAME, formPhotoPath, hasNewVideo, outcomeText, parseFormPath, STATUS_LABEL, type Inquiry, type InquiryVideo,
+} from '../lib/inquiry';
+import {
+  backToJudge, closeInquiry, fileUrl, judgeDone, listFormPhotos, loadForm, loadInquiry, loadVideos, markVideosSeen, reopenInquiry,
+  scorecardPhotos, uploadFormPhoto, type FormPhoto, type FormRecord,
+} from '../lib/inquiry-store';
+import { eventName, squadLabel } from '../lib/sheet';
+import CheckInForm from './CheckInForm';
+import { useStaff } from './use-staff';
+import './inquiry.css';
+
+export default function InquiryPage() {
+  const link = parseFormPath(useLocation().pathname);
+  const staff = useStaff(link?.meetId ?? '');
+  if (!link) return <main className="inq"><p className="inq-banner err" role="alert">This isn’t an inquiry link. Scan the QR at the top of the form again.</p></main>;
+  if (staff.state === 'loading') return <main className="inq"><p role="status">Checking this device…</p></main>;
+  if (staff.state === 'error') return <main className="inq"><p className="inq-banner err" role="alert">Could not reach the server. Check the signal and reload.</p></main>;
+  if (staff.state === 'not') {
+    return (
+      <main className="inq">
+        <section className="inq-card">
+          <h1 className="display" style={{ fontSize: 30, margin: '0 0 10px' }}>Inquiry {link.number}</h1>
+          <p><b>Staff only.</b> To use this phone for inquiries, scan the Staff QR at the rules desk or judges’ table first, then scan this form again.</p>
+          <p><b>Athlete?</b> To add a video, scan the code on the tear-off stub you kept.</p>
+        </section>
+      </main>
+    );
+  }
+  return <InquiryScreen key={`${link.meetId}/${link.number}`} meetId={link.meetId} number={link.number} by={staff.name} />;
+}
+
+type Load<T> = { ok: true; value: T } | { ok: false } | null;
+
+function InquiryScreen({ meetId, number, by }: { meetId: string; number: string; by: string }) {
+  const [form, setForm] = useState<Load<FormRecord | null>>(null);
+  const [inq, setInq] = useState<Load<Inquiry | null>>(null);
+  const [videos, setVideos] = useState<InquiryVideo[]>([]);
+  const [photos, setPhotos] = useState<FormPhoto[]>([]);
+  const [editing, setEditing] = useState<Inquiry | null>(null);
+  const [routingNote, setRoutingNote] = useState('');
+
+  const refresh = useCallback(async () => {
+    const [f, i] = await Promise.allSettled([loadForm(meetId, number), loadInquiry(meetId, number)]);
+    setForm(f.status === 'fulfilled' ? { ok: true, value: f.value } : { ok: false });
+    setInq(i.status === 'fulfilled' ? { ok: true, value: i.value } : { ok: false });
+    loadVideos(meetId, { number }).then(setVideos, () => {});
+    listFormPhotos(meetId, number).then(setPhotos, () => {});
+  }, [meetId, number]);
+
+  useEffect(() => {
+    void Promise.resolve().then(refresh);
+    const t = setInterval(() => { if (document.visibilityState === 'visible') void refresh(); }, 15_000);
+    return () => clearInterval(t);
+  }, [refresh]);
+
+  const top = (status?: Inquiry['status'], discipline?: Discipline, fresh?: boolean) => (
+    <header className="inq-top">
+      <span className="inq-eyebrow">{discipline ? `${DISCIPLINE_NAME[discipline]} · ` : ''}Score inquiry</span>
+      <h1 className="display inq-h">Inquiry {number}</h1>
+      {status && <span className={`st ${status}`}>{STATUS_LABEL[status]}</span>}
+      {fresh && <span className="st new">New video</span>}
+      <span className="inq-links"><Link to={`/q/${encodeURIComponent(meetId)}`}>Inquiry queue</Link></span>
+    </header>
+  );
+
+  if (!form || !inq) return <main className="inq">{top()}<p role="status">Loading inquiry {number}…</p></main>;
+  if (!form.ok || !inq.ok) return <main className="inq">{top()}<p className="inq-banner err" role="alert">Could not load this inquiry. Check the signal and reload.</p></main>;
+  if (!form.value) {
+    return <main className="inq">{top()}<p className="inq-banner warn" role="alert">Inquiry {number} isn’t one of this meet’s printed forms. Check the number, or ask the rules desk.</p></main>;
+  }
+  const discipline = form.value.discipline;
+  const current = inq.value;
+
+  if (!current || editing) {
+    return (
+      <main className="inq">
+        {top(current?.status, discipline)}
+        {!current && <p className="inq-muted">Blank form — not checked in yet. Checking in as {by}.</p>}
+        <CheckInForm
+          meetId={meetId} number={number} discipline={discipline} by={by} existing={editing ?? undefined}
+          onDone={(r) => { if (!editing) setRoutingNote(r); setEditing(null); void refresh(); }}
+          onCancel={editing ? () => setEditing(null) : undefined}
+        />
+      </main>
+    );
+  }
+
+  const fresh = hasNewVideo(current, videos);
+  return (
+    <main className="inq wide">
+      {top(current.status, discipline, fresh)}
+      {routingNote && current.status === 'judge' && (
+        <p className="inq-banner info" role="status"><b>Checked in.</b> {routingNote} Remind the judge not to hold up the meet — changes are applied by the end of rotation 1 next session.</p>
+      )}
+      <div className="inq-judge">
+        <div>
+          <VideosCard number={number} videos={videos} fresh={fresh} onSeen={() => { void markVideosSeen(meetId, number).then(refresh, () => {}); }} />
+          <PhotosCard photos={photos} />
+          <ScorecardCard meetId={meetId} inq={current} />
+        </div>
+        <div>
+          <DetailsCard inq={current} onEdit={() => setEditing(current)} />
+          <ActionCard meetId={meetId} inq={current} by={by} hasFinal={photos.some((p) => p.stage === 'final')} onChanged={refresh} />
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function DetailsCard({ inq, onEdit }: { inq: Inquiry; onEdit: () => void }) {
+  return (
+    <section className="inq-card">
+      <h2 style={{ fontSize: 22 }}>{inq.athlete}</h2>
+      <p>{inq.club}<br />{inq.sessionTitle} · <b>{eventName(inq.discipline, inq.event)}</b> · {squadLabel(inq.event, inq.squad)}</p>
+      {inq.categories.length > 0 && (
+        <>
+          <p className="inq-muted" style={{ margin: '0 0 6px' }}>Inquiring about</p>
+          <div className="inq-chips" style={{ marginBottom: 10 }}>{inq.categories.map((c) => <span key={c} className="st done" style={{ textTransform: 'none', letterSpacing: 0, fontSize: 13 }}>{c}</span>)}</div>
+        </>
+      )}
+      <p className="inq-muted">Checked in {clockTime(inq.checkedInAt)}{inq.checkedInBy ? ` by ${inq.checkedInBy}` : ''}{inq.byHand ? ' · entered by hand' : ''}</p>
+      <button type="button" className="btn ghost small" onClick={onEdit}>Correct details</button>
+    </section>
+  );
+}
+
+function VideosCard({ number, videos, fresh, onSeen }: { number: string; videos: InquiryVideo[]; fresh: boolean; onSeen: () => void }) {
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [failed, setFailed] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    for (const v of videos) {
+      if (urls[v.id] || failed[v.id]) continue;
+      fileUrl(v.path).then((u) => setUrls((m) => ({ ...m, [v.id]: u })), () => setFailed((m) => ({ ...m, [v.id]: true })));
+    }
+  }, [videos, urls, failed]);
+  return (
+    <section className="inq-card" aria-labelledby={`vid-${number}`}>
+      <h2 id={`vid-${number}`}>Video{videos.length === 1 ? '' : 's'}{fresh && <span className="st new" style={{ marginLeft: 8 }}>New</span>}</h2>
+      {videos.length === 0 && <p className="inq-muted">No video yet. The athlete can add one from their stub at any time; it shows up here on its own.</p>}
+      <div className="inq-videos">
+        {videos.map((v, i) => (
+          <div key={v.id}>
+            <p className="inq-vtitle">Video {i + 1} of {videos.length} · <span className="inq-muted">{v.name || 'video'} · uploaded {clockTime(v.at)}</span></p>
+            {failed[v.id] && <p className="inq-banner err" role="alert">Could not open this video. Check the signal and reload.</p>}
+            {!failed[v.id] && !urls[v.id] && <p role="status" className="inq-muted">Loading the video…</p>}
+            {urls[v.id] && <VideoPlayer src={urls[v.id]} title={`video ${i + 1} of inquiry ${number}`} onPlay={fresh ? onSeen : undefined} />}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PhotosCard({ photos }: { photos: FormPhoto[] }) {
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  useEffect(() => {
+    for (const p of photos) if (!urls[p.path]) fileUrl(p.path).then((u) => setUrls((m) => ({ ...m, [p.path]: u })), () => {});
+  }, [photos, urls]);
+  if (photos.length === 0) return null;
+  return (
+    <section className="inq-card">
+      <h2>Photos of the form</h2>
+      <div className="inq-photos">
+        {photos.map((p) => (
+          <a key={p.path} href={urls[p.path]} target="_blank" rel="noreferrer" aria-label={`${p.stage === 'final' ? 'Completed form' : 'Form at check-in'}, ${clockTime(p.at)} (opens full size)`}>
+            {urls[p.path] ? <img src={urls[p.path]} alt="" /> : <span className="inq-muted">Loading…</span>}
+            {p.stage === 'final' ? 'Completed form' : 'At check-in'} · {clockTime(p.at)}
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ScorecardCard({ meetId, inq }: { meetId: string; inq: Inquiry }) {
+  const [shots, setShots] = useState<Load<{ page: number; url: string }[]>>(null);
+  const [open, setOpen] = useState(false);
+  async function show() {
+    setOpen(true);
+    try {
+      const pages = await scorecardPhotos(meetId, inq.sessionId, inq.event, inq.squad);
+      setShots({ ok: true, value: await Promise.all(pages.map(async (p) => ({ page: p.page, url: await fileUrl(p.path) }))) });
+    } catch {
+      setShots({ ok: false });
+    }
+  }
+  return (
+    <section className="inq-card">
+      <h2>Scorecard · {eventName(inq.discipline, inq.event)} · {squadLabel(inq.event, inq.squad)}</h2>
+      {!open && <button type="button" className="btn ghost" onClick={() => void show()}>Show the scorecard photo</button>}
+      {open && !shots && <p role="status" className="inq-muted">Loading…</p>}
+      {shots && !shots.ok && <p className="inq-banner err" role="alert">Could not load the scorecard photo.</p>}
+      {shots?.ok && shots.value.length === 0 && <p className="inq-muted">No photo of this scorecard yet.</p>}
+      {shots?.ok && (
+        <div className="inq-photos">
+          {shots.value.map((s) => (
+            <a key={s.page} href={s.url} target="_blank" rel="noreferrer" aria-label={`Scorecard page ${s.page} (opens full size)`}>
+              <img src={s.url} alt="" style={{ width: 260, height: 'auto' }} />Page {s.page}
+            </a>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ActionCard({ meetId, inq, by, hasFinal, onChanged }: { meetId: string; inq: Inquiry; by: string; hasFinal: boolean; onChanged: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [tookFinal, setFinalTaken] = useState(false);
+  const finalTaken = tookFinal || hasFinal;
+  const [outcome, setOutcome] = useState<'changed' | 'nochange' | ''>('');
+  const [oldScore, setOld] = useState('');
+  const [newScore, setNew] = useState('');
+  const camera = useRef<HTMLInputElement>(null);
+
+  async function run(f: () => Promise<unknown>) {
+    setBusy(true);
+    setError('');
+    try { await f(); await onChanged(); } catch (e) {
+      const code = (e as { code?: string }).code ?? '';
+      setError(code.includes('permission') || code.includes('unauthorized') ? 'The server refused this. Scan the Staff QR again to unlock this device.' : 'Could not save. Check the signal and try again.');
+    } finally { setBusy(false); }
+  }
+
+  const finalPhoto = (file: File) => run(async () => {
+    const jpeg = await shrinkPhoto(file);
+    await uploadFormPhoto(formPhotoPath(meetId, inq.number, 'final', new Date()), jpeg);
+    setFinalTaken(true);
+  });
+
+  return (
+    <section className="inq-card">
+      {inq.status === 'judge' && (
+        <>
+          <h2>Judge</h2>
+          <p>Write your decision on the paper form. The app doesn’t need the score — scoring reads it from the paper.</p>
+          {inq.discipline === 'MAG' && <p className="inq-muted">MAG: the Rules Rep signs off on the paper before it goes to scoring.</p>}
+          <button type="button" className="btn inq-big" disabled={busy} onClick={() => void run(() => judgeDone(meetId, inq.number, by))}>Done · decision is on the paper</button>
+        </>
+      )}
+      {inq.status === 'scoring' && (
+        <>
+          <h2>Needs scoring</h2>
+          <p className="inq-muted">Judge finished {clockTime(inq.judgeDoneAt)}{inq.judgeDoneBy ? ` (${inq.judgeDoneBy})` : ''}. Hand the paper to the scoring table.</p>
+          <input ref={camera} className="inq-file" type="file" accept="image/*" capture="environment" tabIndex={-1} aria-hidden="true"
+            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void finalPhoto(f); }} />
+          {finalTaken
+            ? <p className="inq-banner ok" role="status">✓ Completed form photographed.</p>
+            : <button type="button" className="btn ghost inq-big" disabled={busy} onClick={() => camera.current?.click()} style={{ marginBottom: 12 }}>1. Photograph the completed form</button>}
+          <p style={{ fontWeight: 700, margin: '10px 0 6px' }}>2. What did the judge decide?</p>
+          <div className="inq-chips" role="group" aria-label="Outcome" style={{ marginBottom: 10 }}>
+            <button type="button" className="inq-chip" aria-pressed={outcome === 'changed'} onClick={() => setOutcome('changed')}>Score changed</button>
+            <button type="button" className="inq-chip" aria-pressed={outcome === 'nochange'} onClick={() => setOutcome('nochange')}>No change</button>
+          </div>
+          {outcome === 'changed' && (
+            <div className="inq-scores" style={{ marginBottom: 10 }}>
+              <label className="inq-field"><span>Old score</span><input className="inq-input" inputMode="decimal" value={oldScore} maxLength={20} onChange={(e) => setOld(e.target.value)} /></label>
+              <label className="inq-field"><span>New score</span><input className="inq-input" inputMode="decimal" value={newScore} maxLength={20} onChange={(e) => setNew(e.target.value)} /></label>
+            </div>
+          )}
+          <button type="button" className="btn primary inq-big" disabled={busy || !outcome || !finalTaken}
+            onClick={() => void run(() => closeInquiry(meetId, inq.number, { outcome: outcome as 'changed' | 'nochange', oldScore, newScore, by }))}>
+            {outcome === 'changed' ? 'Updated in ScoreFlippers · close' : 'Close inquiry'}
+          </button>
+          {!finalTaken && <p className="inq-muted" style={{ marginTop: 6 }}>Photograph the completed form first.</p>}
+          <button type="button" className="btn ghost small" style={{ marginTop: 12 }} disabled={busy} onClick={() => void run(() => backToJudge(meetId, inq.number))}>Back to the judge</button>
+        </>
+      )}
+      {inq.status === 'done' && (
+        <>
+          <h2>Done</h2>
+          <p><b>{outcomeText(inq)}</b></p>
+          <p className="inq-muted">Closed {clockTime(inq.closedAt)}{inq.closedBy ? ` by ${inq.closedBy}` : ''}.</p>
+          <button type="button" className="btn ghost small" disabled={busy} onClick={() => void run(() => reopenInquiry(meetId, inq.number))}>Reopen</button>
+        </>
+      )}
+      {error && <p className="inq-banner err" role="alert">{error}</p>}
+    </section>
+  );
+}

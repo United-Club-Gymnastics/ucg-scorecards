@@ -39,5 +39,59 @@ service firebase.storage {
     match /scorecards/{allPaths=**} {
       allow read, delete: if isAdmin();
     }
+
+    // --- Inquiries -------------------------------------------------------------------------------------------------------
+    // Staff: an admin, or a device unlocked with the meet's Staff QR (meets/{meetId}/staffDevices/{uid}, which the Firestore
+    // rules only let a device create with the meet's current code). The device check comes first: an anonymous phone has no
+    // email for isAdmin() to read.
+    function isStaff(meetId) {
+      return request.auth != null
+        && (firestore.exists(/databases/(default)/documents/meets/$(meetId)/staffDevices/$(request.auth.uid)) || isAdmin());
+    }
+
+    function printedForm(meetId, number) {
+      return /databases/(default)/documents/meets/$(meetId)/inquiryForms/$(number);
+    }
+
+    // Staff may view the meet's scorecard photos (the inquiry screen shows the athlete's sheet) but not add or delete any.
+    match /scorecards/{meetId}/{rest=**} {
+      allow read: if isStaff(meetId);
+    }
+
+    // inquiries/<meetId>/<number>/form/<intake|final>-<yyyymmddThhmmssZ>-<6 chars>.jpg — staff photograph the paper form
+    // when it is checked in and when it comes back from the judge. Only for a printed form number; never overwritten.
+    match /inquiries/{meetId}/{number}/form/{file} {
+      allow create: if isStaff(meetId)
+        && resource == null
+        && number.matches('[0-9]{4}')
+        && file.matches('(intake|final)-[0-9]{8}T[0-9]{6}Z-[a-z0-9]{6}[.]jpg')
+        && request.resource.size > 0
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg'
+        && (request.resource.metadata == null || request.resource.metadata.keys().size() == 0)
+        && firestore.exists(printedForm(meetId, number));
+    }
+
+    // inquiries/<meetId>/<number>/videos/<key>/<yyyymmddThhmmssZ>-<6 chars>.<ext> — anyone signed in holding the athlete stub
+    // (its QR carries the key) may ADD a video up to 500 MB. The key must be the printed form's. Never overwritten, never
+    // read back by the uploader.
+    match /inquiries/{meetId}/{number}/videos/{key}/{file} {
+      allow create: if request.auth != null
+        && resource == null
+        && number.matches('[0-9]{4}')
+        && key.matches('[a-z0-9]{6}')
+        && file.matches('[0-9]{8}T[0-9]{6}Z-[a-z0-9]{6}[.](mov|mp4|m4v|webm|3gp)')
+        && request.resource.size > 0
+        && request.resource.size <= 500 * 1024 * 1024
+        && request.resource.contentType.matches('video/[a-z0-9.+-]+')
+        && (request.resource.metadata == null || request.resource.metadata.keys().size() == 0)
+        && firestore.get(printedForm(meetId, number)).data.key == key;
+    }
+
+    // Staff view and list everything for their meet's inquiries; only admins delete.
+    match /inquiries/{meetId}/{rest=**} {
+      allow read: if isStaff(meetId);
+      allow delete: if isAdmin();
+    }
   }
 }

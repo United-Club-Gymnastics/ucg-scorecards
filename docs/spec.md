@@ -62,3 +62,21 @@ order; the newest photo of a sheet is `Floor - Squad A.jpg`, earlier versions `F
 UTC).jpg`. `index.csv` lists every printed sheet: session, gym, apparatus, squad, page, photo count, newest time, file, and a
 note (`No photo`, or how many photos could not be downloaded). A failed photo does not stop the rest. Shows progress and can be
 cancelled. Holds the whole zip in memory, so use a laptop for a big meet.
+
+## 8. Score inquiries
+
+Paper forms stay (judges write on them). Each printed form has a number (0001–9999, running on across WAG, MAG and T&T), a
+staff QR at the top (`#/i/<meet>/<number>`) and a tear-off athlete stub whose QR adds a video (`#/v/<meet>/<number>-<key>`).
+
+- **Print** (admins): Scorecard photos → Inquiries → Print forms opens `#/print/<meet>/<WAG|MAG|TNT>/<first>/<count>`
+  (≤ 200, US Letter, black and white). Printing saves `meets/{meet}/inquiryForms/{number}` = `{ discipline, key }`; a reprint
+  keeps the key.
+- **Staff**: admins, or a phone/tablet that scanned the meet's Staff QR (`#/staff/<meet>/<code>`), which creates
+  `meets/{meet}/staffDevices/{uid}`; the rules accept only the current code. "New code" deletes every staff device.
+- **Flow**: the Rules Rep scans the form, checks eligibility, finds the athlete (search of Lineups' published sheets, or by
+  hand), taps the circled categories, photographs the form → status *With judge*. The judge opens the form's QR, watches any
+  videos (pause, 0.1×–1×, frame step, ±2 s, loop), writes the decision on paper and taps Done → *Needs scoring* (coral banner
+  and tab count on the queue `#/q/<meet>`). Scoring photographs the completed form, records changed/no change, closes → *Done*.
+- **Videos**: anyone with the stub uploads (≤ 500 MB, any time); stored at `inquiries/<meet>/<number>/videos/<key>/…` with a
+  record in `meets/{meet}/inquiryVideos`. A video newer than the last time staff opened the videos shows as NEW.
+- The scorecard on the admin page lists inquiries filed against it; the inquiry screen shows that scorecard's photo.

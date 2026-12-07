@@ -8,6 +8,7 @@ import { coverage, eventsOf, gymsFor, pagesOf, sessionNames, squadsOf } from '..
 import { eventName, sheetKeyOf, sheetLabel, squadLabel, type SheetEntry, type SheetList } from '../lib/sheet';
 import { isListedAdmin, loadMeetSettings, loadMeets, loadSheetLists, sheetsWithPhotos, type MeetRow } from '../lib/store';
 import DownloadAll from './DownloadAll';
+import InquiryAdmin, { SheetInquiries } from './InquiryAdmin';
 import PhotoViewer from './PhotoViewer';
 import { useUser } from './use-auth';
 import './admin.css';
@@ -188,6 +189,8 @@ function Admin({ email }: { email: string }) {
         )}
       </section>
 
+      {list && entry && <SheetInquiries meetId={meetId} sessionId={list.sessionId} event={entry.event} squad={entry.squad} />}
+
       {list && entry && (
         <PhotoViewer
           key={`${meetId}/${list.sessionId}/${sheetKeyOf(entry)}`}
@@ -234,6 +237,8 @@ function Admin({ email }: { email: string }) {
           )}
         </section>
       )}
+
+      {meetId && <InquiryAdmin key={meetId} meetId={meetId} />}
     </main>
   );
 }

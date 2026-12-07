@@ -2,7 +2,7 @@
   "rule": [
     {
       "action": { "type": "Delete" },
-      "condition": { "age": 548, "matchesPrefix": ["scorecards/"] }
+      "condition": { "age": 548, "matchesPrefix": ["scorecards/", "inquiries/"] }
     }
   ]
 }
