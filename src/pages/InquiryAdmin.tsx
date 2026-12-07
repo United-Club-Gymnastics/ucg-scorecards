@@ -18,6 +18,7 @@ export default function InquiriesTab({ meetId }: { meetId: string }) {
   return (
     <>
       <div className="adm-tabbar-actions">
+        <a className="btn ghost" href={`${import.meta.env.BASE_URL}guides/ucg-inquiries-guide.pdf`} download>How-to guide (PDF)</a>
         <button ref={opener} type="button" className="btn ghost" aria-haspopup="dialog" onClick={() => setSetup(true)}>Setup: Staff QR &amp; print forms</button>
       </div>
       <Queue meetId={meetId} embedded />
