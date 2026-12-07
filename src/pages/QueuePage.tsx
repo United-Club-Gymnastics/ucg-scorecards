@@ -101,7 +101,7 @@ export function Queue({ meetId, embedded = false }: { meetId: string; embedded?:
       {need > 0 && (
         <div className="q-alert" role="status" aria-live="polite">
           <b>{need} need{need === 1 ? 's' : ''} scoring</b>
-          <span>The judge has finished — the paper is on its way. Update ScoreFlippers, then close each one.</span>
+          <span>The judge has finished — the paper is on its way. If the score changed, update ScoreFlippers; then close each one.</span>
         </div>
       )}
       <div className="q-bar">
