@@ -55,7 +55,7 @@
 .adm-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; margin-bottom: 16px; }
 .adm-top .adm-meet { flex: 1 1 260px; max-width: 420px; }
 .adm-tabs .tab { min-height: 44px; padding: 0 20px; font-size: 15px; }
-.adm-tabbar-actions { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.adm-tabbar-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-bottom: 12px; }
 /* Inquiry setup popup. */
 .adm-modal { width: min(660px, 100%); }
 .adm-modal:focus { outline: none; }

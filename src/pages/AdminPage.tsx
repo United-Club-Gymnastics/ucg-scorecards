@@ -187,6 +187,9 @@ function Admin({ email }: { email: string }) {
 
       {tab === 'photos' && (
         <div id="adm-panel-photos" role="tabpanel" aria-labelledby="adm-tab-photos">
+          <div className="adm-tabbar-actions">
+            <a className="btn ghost" href={`${import.meta.env.BASE_URL}guides/ucg-scorecard-photos-guide.pdf`} download>How-to guide (PDF)</a>
+          </div>
           <section className="adm-card">
             <div className="adm-picks">
               <label className="adm-field">

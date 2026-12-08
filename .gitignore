@@ -11,4 +11,6 @@ ui-debug.log
 *.jpg
 *.jpeg
 *.heic
+# Except the how-to guide screenshots: taken on the local emulators with invented demo data only.
+!docs/guides/img/*.jpg
 storage-debug.log
