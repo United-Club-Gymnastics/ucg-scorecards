@@ -1,19 +1,23 @@
 // `#/i/<meetId>/<number>`: the QR at the top of a paper inquiry form. Staff only. A form not yet checked in opens the Rules
 // Rep's check-in; after that the same page serves the judge (videos with slow motion and frame stepping, the form photo, the
-// scorecard photo, "Done") and scoring (photograph the completed form, record the outcome). It asks the server again every
-// 15 seconds, so a video the athlete adds shows up on its own.
+// scorecard photo, "Done") and scoring (photograph the completed form, record the outcome and a summary; closing emails the
+// result to the inquirer when there is an address — the server sends it, see functions/). It asks the server again every
+// 15 seconds, so a video the athlete adds (or the email's status) shows up on its own.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import VideoPlayer from '../components/VideoPlayer';
 import type { Discipline } from '../lib/apparatus';
 import { shrinkPhoto } from '../lib/image';
 import {
-  clockTime, DISCIPLINE_NAME, formPhotoPath, hasNewVideo, outcomeText, parseFormPath, STATUS_LABEL, type Inquiry, type InquiryVideo,
+  clockTime, DISCIPLINE_NAME, emailState, formPhotoPath, hasNewVideo, MAX_NOTE, outcomeText, parseFormPath, resultAddress, STATUS_LABEL,
+  type Inquiry, type InquiryVideo,
 } from '../lib/inquiry';
+import { buildResultEmail, FROM_NAME } from '../lib/inquiry-email';
 import {
-  backToJudge, closeInquiry, fileUrl, judgeDone, listFormPhotos, loadForm, loadInquiry, loadVideos, markVideosSeen, reopenInquiry,
-  scorecardPhotos, uploadFormPhoto, type FormPhoto, type FormRecord,
+  backToJudge, closeInquiry, fileUrl, judgeDone, listFormPhotos, loadForm, loadInquiry, loadStubEmail, loadVideos, markVideosSeen,
+  reopenInquiry, scorecardPhotos, sendResultAgain, uploadFormPhoto, type FormPhoto, type FormRecord,
 } from '../lib/inquiry-store';
+import { loadMeetSettings } from '../lib/store';
 import { eventName, squadLabel } from '../lib/sheet';
 import CheckInForm from './CheckInForm';
 import { useStaff } from './use-staff';
@@ -51,6 +55,9 @@ function InquiryScreen({ meetId, number, by }: { meetId: string; number: string;
   const [photos, setPhotos] = useState<FormPhoto[]>([]);
   const [editing, setEditing] = useState<Inquiry | null>(null);
   const [routingNote, setRoutingNote] = useState('');
+  const [stubEmail, setStubEmail] = useState('');
+  const [meetName, setMeetName] = useState('');
+  useEffect(() => { loadMeetSettings(meetId).then((m) => setMeetName(m.meetName), () => {}); }, [meetId]);
 
   const refresh = useCallback(async () => {
     const [f, i] = await Promise.allSettled([loadForm(meetId, number), loadInquiry(meetId, number)]);
@@ -58,6 +65,7 @@ function InquiryScreen({ meetId, number, by }: { meetId: string; number: string;
     setInq(i.status === 'fulfilled' ? { ok: true, value: i.value } : { ok: false });
     loadVideos(meetId, { number }).then(setVideos, () => {});
     listFormPhotos(meetId, number).then(setPhotos, () => {});
+    loadStubEmail(meetId, number).then(setStubEmail, () => {});
   }, [meetId, number]);
 
   useEffect(() => {
@@ -112,15 +120,16 @@ function InquiryScreen({ meetId, number, by }: { meetId: string; number: string;
           <ScorecardCard meetId={meetId} inq={current} />
         </div>
         <div>
-          <DetailsCard inq={current} onEdit={() => setEditing(current)} />
-          <ActionCard meetId={meetId} inq={current} by={by} hasFinal={photos.some((p) => p.stage === 'final')} onChanged={refresh} />
+          <DetailsCard inq={current} stubEmail={stubEmail} onEdit={() => setEditing(current)} />
+          <ActionCard meetId={meetId} meetName={meetName} inq={current} by={by} address={resultAddress(current, stubEmail)} fromStub={!!stubEmail}
+            hasFinal={photos.some((p) => p.stage === 'final')} onChanged={refresh} />
         </div>
       </div>
     </main>
   );
 }
 
-function DetailsCard({ inq, onEdit }: { inq: Inquiry; onEdit: () => void }) {
+function DetailsCard({ inq, stubEmail, onEdit }: { inq: Inquiry; stubEmail: string; onEdit: () => void }) {
   return (
     <section className="inq-card">
       <h2 style={{ fontSize: 22 }}>{inq.athlete}</h2>
@@ -132,6 +141,11 @@ function DetailsCard({ inq, onEdit }: { inq: Inquiry; onEdit: () => void }) {
         </>
       )}
       <p className="inq-muted">Checked in {clockTime(inq.checkedInAt)}{inq.checkedInBy ? ` by ${inq.checkedInBy}` : ''}{inq.byHand ? ' · entered by hand' : ''}</p>
+      <p className="inq-muted inq-email">
+        Email: {stubEmail || inq.email || 'none'}
+        {stubEmail ? ' (from the stub page)' : inq.email ? ' (from the paper form)' : ''}
+        {stubEmail && inq.email && inq.email !== stubEmail ? ` · paper form: ${inq.email}` : ''}
+      </p>
       <button type="button" className="btn ghost small" onClick={onEdit}>Correct details</button>
     </section>
   );
@@ -217,7 +231,9 @@ function ScorecardCard({ meetId, inq }: { meetId: string; inq: Inquiry }) {
   );
 }
 
-function ActionCard({ meetId, inq, by, hasFinal, onChanged }: { meetId: string; inq: Inquiry; by: string; hasFinal: boolean; onChanged: () => Promise<void> }) {
+function ActionCard({ meetId, meetName, inq, by, address, fromStub, hasFinal, onChanged }: {
+  meetId: string; meetName: string; inq: Inquiry; by: string; address: string; fromStub: boolean; hasFinal: boolean; onChanged: () => Promise<void>;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [tookFinal, setFinalTaken] = useState(false);
@@ -225,6 +241,8 @@ function ActionCard({ meetId, inq, by, hasFinal, onChanged }: { meetId: string; 
   const [outcome, setOutcome] = useState<'changed' | 'nochange' | ''>('');
   const [oldScore, setOld] = useState('');
   const [newScore, setNew] = useState('');
+  const [note, setNote] = useState(inq.resultNote);
+  const [send, setSend] = useState(true);
   const camera = useRef<HTMLInputElement>(null);
 
   async function run(f: () => Promise<unknown>) {
@@ -241,6 +259,11 @@ function ActionCard({ meetId, inq, by, hasFinal, onChanged }: { meetId: string; 
     await uploadFormPhoto(formPhotoPath(meetId, inq.number, 'final', new Date()), jpeg);
     setFinalTaken(true);
   });
+
+  const emailing = send && !!address;
+  const preview = outcome ? buildResultEmail(meetName, { ...inq, outcome, oldScore: oldScore.trim(), newScore: newScore.trim(), resultNote: note }) : null;
+  const ready = !!outcome && finalTaken && !!note.trim();
+  const missing = !finalTaken ? 'Photograph the completed form first.' : !outcome ? 'Choose what the judge decided.' : !note.trim() ? 'Write the summary first.' : '';
 
   return (
     <section className="inq-card">
@@ -272,11 +295,34 @@ function ActionCard({ meetId, inq, by, hasFinal, onChanged }: { meetId: string; 
               <label className="inq-field"><span>New score</span><input className="inq-input" inputMode="decimal" value={newScore} maxLength={20} onChange={(e) => setNew(e.target.value)} /></label>
             </div>
           )}
-          <button type="button" className="btn primary inq-big" disabled={busy || !outcome || !finalTaken}
-            onClick={() => void run(() => closeInquiry(meetId, inq.number, { outcome: outcome as 'changed' | 'nochange', oldScore, newScore, by }))}>
-            {outcome === 'changed' ? 'Updated in ScoreFlippers · close' : 'Close inquiry'}
+          <label className="inq-field" style={{ marginTop: 6 }}>
+            <span style={{ fontSize: 16, color: 'inherit' }}>3. Summary of the judge’s decision</span>
+            <span className="inq-hint">From the judge’s notes on the paper. It goes in the result email.</span>
+            <textarea className="inq-input inq-note" rows={4} maxLength={MAX_NOTE} value={note} onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. Start value confirmed at 4.4; the bars connection was not credited." />
+          </label>
+          <p style={{ fontWeight: 700, margin: '10px 0 6px' }}>4. Email the result</p>
+          {address ? (
+            <label className="inq-check">
+              <input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} />
+              <span>Email the result to <b>{address}</b> <span className="inq-muted">({fromStub ? 'from the stub page' : 'from the paper form'})</span>, with the photo of the completed form</span>
+            </label>
+          ) : (
+            <p className="inq-muted">No email address on this inquiry, so no email will be sent. Add one with <b>Correct details</b>.</p>
+          )}
+          {emailing && preview && (
+            <details className="inq-preview">
+              <summary>Preview the email</summary>
+              <p className="inq-muted" style={{ margin: '8px 0 4px' }}>From {FROM_NAME} · To {address}</p>
+              <p style={{ margin: '0 0 6px' }}><b>{preview.subject}</b></p>
+              <pre>{preview.text}</pre>
+            </details>
+          )}
+          <button type="button" className="btn primary inq-big" style={{ marginTop: 12 }} disabled={busy || !ready}
+            onClick={() => void run(() => closeInquiry(meetId, inq.number, { outcome: outcome as 'changed' | 'nochange', oldScore, newScore, note, emailTo: emailing ? address : '', by }))}>
+            {outcome === 'changed' ? 'Updated in ScoreFlippers · close' : 'Close inquiry'}{emailing ? ' · email result' : ''}
           </button>
-          {!finalTaken && <p className="inq-muted" style={{ marginTop: 6 }}>Photograph the completed form first.</p>}
+          {missing && <p className="inq-muted" style={{ marginTop: 6 }}>{missing}</p>}
           <button type="button" className="btn ghost small" style={{ marginTop: 12 }} disabled={busy} onClick={() => void run(() => backToJudge(meetId, inq.number))}>Back to the judge</button>
         </>
       )}
@@ -284,11 +330,32 @@ function ActionCard({ meetId, inq, by, hasFinal, onChanged }: { meetId: string; 
         <>
           <h2>Done</h2>
           <p><b>{outcomeText(inq)}</b></p>
+          {inq.resultNote && <p className="inq-summary">{inq.resultNote}</p>}
           <p className="inq-muted">Closed {clockTime(inq.closedAt)}{inq.closedBy ? ` by ${inq.closedBy}` : ''}.</p>
+          <EmailStatus inq={inq} address={address} busy={busy} onSend={() => void run(() => sendResultAgain(meetId, inq.number, address))} />
           <button type="button" className="btn ghost small" disabled={busy} onClick={() => void run(() => reopenInquiry(meetId, inq.number))}>Reopen</button>
         </>
       )}
       {error && <p className="inq-banner err" role="alert">{error}</p>}
     </section>
+  );
+}
+
+/** How the result email went, and "Send again" (it failed, it never got there, or an address came in after closing). */
+function EmailStatus({ inq, address, busy, onSend }: { inq: Inquiry; address: string; busy: boolean; onSend: () => void }) {
+  const state = emailState(inq);
+  const again = address && state !== 'sending' && (
+    <button type="button" className="btn ghost small" disabled={busy} onClick={onSend} style={{ marginBottom: 10 }}>
+      {state === 'none' ? `Email the result to ${address}` : address !== inq.emailTo ? `Send to ${address} instead` : 'Send again'}
+    </button>
+  );
+  return (
+    <div aria-live="polite">
+      {state === 'none' && <p className="inq-muted">{address ? 'The result wasn’t emailed.' : 'No email address, so the result wasn’t emailed.'}</p>}
+      {state === 'sending' && <p className="inq-banner info" role="status">Emailing the result to {inq.emailTo}…</p>}
+      {state === 'sent' && <p className="inq-banner ok" role="status">✓ Result emailed to {inq.emailTo}.</p>}
+      {state === 'failed' && <p className="inq-banner err" role="alert"><b>Couldn’t email the result to {inq.emailTo}.</b>{inq.emailError ? ` ${inq.emailError}` : ''}</p>}
+      {again}
+    </div>
   );
 }

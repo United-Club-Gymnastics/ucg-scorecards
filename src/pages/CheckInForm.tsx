@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Select from '../components/Select';
 import type { Discipline } from '../lib/apparatus';
 import { shrinkPhoto } from '../lib/image';
-import { CATEGORIES, DISCIPLINE_NAME, formPhotoPath, type Inquiry } from '../lib/inquiry';
+import { CATEGORIES, cleanEmail, DISCIPLINE_NAME, formPhotoPath, MAX_EMAIL, type Inquiry } from '../lib/inquiry';
 import { checkIn, editDetails, loadRoster, uploadFormPhoto } from '../lib/inquiry-store';
 import { searchRoster, type RosterEntry } from '../lib/roster';
 import { eventName, sessionTitle, squadLabel, type SheetList } from '../lib/sheet';
@@ -45,6 +45,8 @@ export default function CheckInForm({ meetId, number, discipline, by, existing, 
   const [byHand, setByHand] = useState(existing?.byHand ?? false);
   const [hand, setHand] = useState({ name: existing?.byHand ? existing.athlete : '', club: existing?.byHand ? existing.club : '', session: existing?.byHand ? existing.sessionId : '', event: existing?.byHand ? existing.event : '', squad: existing?.byHand ? existing.squad : '' });
   const [cats, setCats] = useState<string[]>(existing?.categories ?? []);
+  const [email, setEmail] = useState(existing?.email ?? '');
+  const [emailLeft, setEmailLeft] = useState(false);
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -79,7 +81,8 @@ export default function CheckInForm({ meetId, number, discipline, by, existing, 
     : (picked && sheet
       ? (() => { const s = picked.sheets.find((x) => sheetId(x) === sheet)!; return { athlete: picked.name, club: picked.club, sessionId: picked.sessionId, sessionTitle: picked.sessionTitle, event: s.event, squad: s.squad }; })()
       : null);
-  const ready = filled && notExecution && !!target && cats.length > 0 && (editing || !!photo);
+  const emailOk = !email.trim() || !!cleanEmail(email);
+  const ready = filled && notExecution && !!target && cats.length > 0 && (editing || !!photo) && emailOk;
 
   async function takePhoto(file: File) {
     setError('');
@@ -97,8 +100,9 @@ export default function CheckInForm({ meetId, number, discipline, by, existing, 
     setError('');
     try {
       if (photo) await uploadFormPhoto(formPhotoPath(meetId, number, 'intake', new Date()), photo.blob);
-      if (editing) await editDetails(meetId, number, { ...target, categories: cats, byHand });
-      else await checkIn(meetId, { number, discipline, ...target, categories: cats, byHand, by });
+      const e = cleanEmail(email) ?? '';
+      if (editing) await editDetails(meetId, number, { ...target, categories: cats, byHand, email: e });
+      else await checkIn(meetId, { number, discipline, ...target, categories: cats, byHand, email: e, by });
       onDone(routing(discipline, target.sessionTitle, target.event));
     } catch (e) {
       const code = (e as { code?: string }).code ?? '';
@@ -210,6 +214,16 @@ export default function CheckInForm({ meetId, number, discipline, by, existing, 
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void takePhoto(f); }} />
         {photo && <img className="inq-thumb" src={photo.url} alt={`Photo of inquiry form ${number}`} style={{ marginBottom: 10 }} />}
         <button type="button" className={photo ? 'btn ghost' : 'btn primary inq-big'} onClick={() => camera.current?.click()}>{photo ? 'Retake' : 'Take photo'}</button>
+      </section>
+
+      <section className="inq-card">
+        <h2>{editing ? 'Email for the result' : '5. Email for the result'} <span className="inq-muted" style={{ fontSize: 15, fontWeight: 400 }}>(optional)</span></h2>
+        <label className="inq-field">
+          <span>Type the email written on the form. The result is emailed there when scoring closes the inquiry.</span>
+          <input className="inq-input" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={MAX_EMAIL}
+            value={email} onChange={(e) => setEmail(e.target.value)} onBlur={() => setEmailLeft(true)} aria-invalid={!emailOk && emailLeft} aria-describedby={!emailOk && emailLeft ? `email-bad-${number}` : undefined} placeholder="name@example.com" />
+        </label>
+        {!emailOk && emailLeft && <p id={`email-bad-${number}`} className="inq-banner warn" role="alert">That doesn’t look like an email address. Check it, or leave it empty.</p>}
       </section>
 
       {error && <p className="inq-banner err" role="alert">{error}</p>}

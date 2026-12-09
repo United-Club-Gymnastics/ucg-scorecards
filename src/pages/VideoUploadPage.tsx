@@ -1,11 +1,12 @@
 // `#/v/<meetId>/<number>-<key>`: the athlete's tear-off stub. Anyone holding it adds a video to that inquiry, any time — before
 // or after the form is handed in. Upload only: nothing here shows the inquiry or other videos. The rules check the key against
 // the printed form's. A weak signal keeps trying (2 s → 30 s, and at once when the phone is back online) while the page is open.
+// The athlete can also leave an email for the result (only staff can read it back; this phone remembers what it saved).
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ensureUploader } from '../lib/firebase';
-import { clockTime, MAX_VIDEO_BYTES, parseStubPath, sizeText, videoKind, videoPath } from '../lib/inquiry';
-import { recordVideo, startVideoUpload } from '../lib/inquiry-store';
+import { cleanEmail, clockTime, MAX_EMAIL, MAX_VIDEO_BYTES, parseStubPath, sizeText, videoKind, videoPath } from '../lib/inquiry';
+import { recordVideo, saveStubEmail, startVideoUpload } from '../lib/inquiry-store';
 import { isRetryable, retryDelay } from '../lib/retry';
 import { loadMeetSettings } from '../lib/store';
 import './inquiry.css';
@@ -105,6 +106,65 @@ export default function VideoUploadPage() {
           {done.map((d, i) => <p key={i} className="inq-banner ok" role="status"><b>✓ Video uploaded · {clockTime(d.at)}</b><br />{d.name} is attached to inquiry {number}. The judge and scoring team have been flagged.</p>)}
         </section>
       )}
+
+      <EmailCard meetId={meetId} number={number} stubKey={key} />
     </main>
+  );
+}
+
+const savedKey = (meetId: string, number: string) => `ucg-scorecards:result-email:${meetId}/${number}`;
+const readSaved = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } };
+
+function EmailCard({ meetId, number, stubKey }: { meetId: string; number: string; stubKey: string }) {
+  const k = savedKey(meetId, number);
+  const [saved, setSaved] = useState(() => readSaved(k));
+  const [text, setText] = useState('');
+  const [editing, setEditing] = useState(!saved);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: 'warn' | 'err'; text: string } | null>(null);
+
+  async function save() {
+    const e = cleanEmail(text);
+    if (!e) { setMsg({ kind: 'warn', text: 'That doesn’t look like an email address. Check it and try again.' }); return; }
+    setBusy(true);
+    setMsg(null);
+    try {
+      await ensureUploader();
+      await saveStubEmail(meetId, number, stubKey, e);
+      try { localStorage.setItem(k, e); } catch { /* private window */ }
+      setSaved(e);
+      setEditing(false);
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      setMsg(code === 'permission-denied'
+        ? { kind: 'err', text: 'This stub’s code isn’t working. Ask at the athlete head table — they can check your inquiry number.' }
+        : { kind: 'err', text: 'Could not save. Check the signal and try again.' });
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <section className="inq-card" aria-labelledby={`email-h-${number}`}>
+      <h2 id={`email-h-${number}`}>Get the result by email</h2>
+      {!editing && (
+        <>
+          <p className="inq-banner ok" role="status"><b>✓ We’ll email the result to {saved}</b><br />when the scoring team closes your inquiry, with a photo of the completed form.</p>
+          <button type="button" className="btn ghost small" onClick={() => { setText(saved); setEditing(true); }}>Change email</button>
+        </>
+      )}
+      {editing && (
+        <form onSubmit={(ev) => { ev.preventDefault(); void save(); }}>
+          <label className="inq-field">
+            <span>Your email. Only meet staff see it.</span>
+            <input className="inq-input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
+              maxLength={MAX_EMAIL} value={text} onChange={(e) => setText(e.target.value)} placeholder="name@example.com" />
+          </label>
+          <div className="inq-row">
+            <button type="submit" className="btn primary" disabled={busy || !text.trim()}>{busy ? 'Saving…' : 'Save email'}</button>
+            {saved && <button type="button" className="btn ghost" onClick={() => { setEditing(false); setMsg(null); }}>Cancel</button>}
+          </div>
+        </form>
+      )}
+      {msg && <p className={`inq-banner ${msg.kind}`} role="alert">{msg.text}</p>}
+    </section>
   );
 }

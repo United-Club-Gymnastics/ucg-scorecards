@@ -1,11 +1,43 @@
 {
-  "storage": { "rules": "storage.rules" },
+  "storage": {
+    "rules": "storage.rules"
+  },
   "emulators": {
-    "storage": { "port": 9198 },
-    "firestore": { "port": 8282 },
-    "auth": { "port": 9098 },
-    "hub": { "port": 4410 },
-    "logging": { "port": 4510 },
-    "ui": { "enabled": false }
-  }
+    "storage": {
+      "port": 9198
+    },
+    "firestore": {
+      "port": 8282
+    },
+    "auth": {
+      "port": 9098
+    },
+    "hub": {
+      "port": 4410
+    },
+    "logging": {
+      "port": 4510
+    },
+    "ui": {
+      "enabled": false
+    },
+    "functions": {
+      "port": 5401
+    }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "scorecards",
+      "runtime": "nodejs22",
+      "predeploy": [
+        "npm --prefix \"$RESOURCE_DIR\" run build"
+      ],
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.local"
+      ]
+    }
+  ]
 }

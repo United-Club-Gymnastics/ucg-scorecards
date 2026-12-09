@@ -129,6 +129,7 @@ function Wag() {
       <div className="pf-split">
         <div className="pf-col">
           <div className="pf-line" style={{ gap: 6 }}><b>Phone Number</b><span className="pf-note">(for judge questions)</span><Ln flex={1} /></div>
+          <div className="pf-line" style={{ gap: 6 }}><b>Email</b><span className="pf-note">(we email you the result)</span><Ln flex={1} /></div>
           <div style={{ fontSize: 15 }}><b>Event:</b> Vault <Ln w={44} /> Bars <Ln w={44} /> Beam <Ln w={44} /> Floor <Ln w={44} /></div>
           <div><b>This inquiry is based upon the following:</b> (circle all that apply)<br /><span className="pf-note">Start Value / Neutral Deductions / Score Range / Falls or Unusual Occurrences</span></div>
           <div className="pf-notes" style={{ height: 62 }}><b>Notes about inquiry</b> (optional)</div>
@@ -177,6 +178,7 @@ function Mag() {
   return (
     <>
       <div className="pf-line"><b>Athlete Name:</b><Ln flex={2} /><b>Club:</b><Ln flex={1.5} /><b>Session:</b><Ln w={70} /></div>
+      <div className="pf-line"><b>Email</b><span className="pf-note">(we email you the result)</span><Ln flex={1} /></div>
       <div className="pf-line"><b>Phone Number:</b><Ln flex={1} /><b>Level (circle one):</b><span style={{ width: 200, display: 'flex', justifyContent: 'space-around' }}><span>Dev</span><span>Int</span><span>Adv</span></span></div>
       <div className="pf-line" style={{ gap: 16 }}><b>Event (circle one):</b><span>Floor</span><span>Pommel Horse</span><span>Rings</span><span>Vault</span><span>Parallel Bars</span><span>High Bar</span></div>
       <div className="pf-line" style={{ gap: 10 }}><b>Start value flashed:</b><Ln w={60} /><b>Final score flashed:</b><Ln w={60} /></div>
@@ -223,6 +225,7 @@ function Tnt() {
     <>
       <div className="pf-line"><b>Athlete Name:</b><Ln flex={1.4} /><b>Club:</b><Ln flex={1} /></div>
       <div className="pf-line" style={{ gap: 10 }}><b>Session:</b><Ln w={70} /><b>Phone Number</b><span className="pf-note">(for judge questions)</span><Ln flex={1} /></div>
+      <div className="pf-line" style={{ gap: 10 }}><b>Email</b><span className="pf-note">(we email you the result)</span><Ln flex={1} /></div>
       <div className="pf-split">
         <div className="pf-col" style={{ gap: 5 }}>
           <div><b>Please Review:</b> (circle all that apply)<br /><span className="pf-note">Element # / Routine DD / Penalties / Landing Deductions / Interruption</span></div>

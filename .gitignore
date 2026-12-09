@@ -14,3 +14,7 @@ ui-debug.log
 # Except the how-to guide screenshots: taken on the local emulators with invented demo data only.
 !docs/guides/img/*.jpg
 storage-debug.log
+# Cloud Function build output and local secrets
+functions/lib/
+functions/.secret.local
+functions/.env.*

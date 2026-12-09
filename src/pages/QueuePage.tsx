@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Select from '../components/Select';
-import { clockTime, DISCIPLINE_NAME, hasNewVideo, outcomeText, queueOrder, readNumber, STATUS_LABEL, type Inquiry, type InquiryVideo, type Status } from '../lib/inquiry';
+import { clockTime, DISCIPLINE_NAME, emailState, hasNewVideo, outcomeText, queueOrder, readNumber, STATUS_LABEL, type Inquiry, type InquiryVideo, type Status } from '../lib/inquiry';
 import { loadInquiries, loadVideos } from '../lib/inquiry-store';
 import { eventName, squadLabel } from '../lib/sheet';
 import { loadMeetSettings } from '../lib/store';
@@ -137,6 +137,7 @@ export function Queue({ meetId, embedded = false }: { meetId: string; embedded?:
                 </span>
                 <span className="q-tags">
                   {fresh ? <span className="st new">New video</span> : vids.length > 0 ? <span className="st vid">Video</span> : null}
+                  {i.status === 'done' && emailState(i) === 'failed' && <span className="st scoring">Email failed</span>}
                   <span className={`st ${i.status}`}>{STATUS_LABEL[i.status]}</span>
                   <span className="q-time">{clockTime(when)}</span>
                 </span>

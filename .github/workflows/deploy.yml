@@ -37,6 +37,8 @@ jobs:
         run: npm run test:rules
       - name: Build
         run: npm run build
+      - name: Build the Cloud Function (deployed by hand)
+        run: npm --prefix functions ci && npm --prefix functions run build
       - uses: actions/configure-pages@v6
         if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v5
