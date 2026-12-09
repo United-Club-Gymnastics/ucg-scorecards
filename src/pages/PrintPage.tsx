@@ -112,7 +112,7 @@ const RULE: Record<Discipline, string> = {
 };
 
 const Ln = ({ w, flex, h }: { w?: number | string; flex?: number; h?: number }) => <span className="pf-ln" style={{ width: w, flex, height: h }} />;
-const rows = (n: number, cols: number) => Array.from({ length: n }, (_, r) => <tr key={r}>{Array.from({ length: cols }, (_, c) => <td key={c} />)}</tr>);
+const rows = (n: number, cols: number, h?: number) => Array.from({ length: n }, (_, r) => <tr key={r} style={h ? { height: h } : undefined}>{Array.from({ length: cols }, (_, c) => <td key={c} style={h ? { height: h } : undefined} />)}</tr>);
 const Video = ({ short }: { short?: boolean }) => (
   <div className="pf-video"><b>Got video?</b> Tear off the stub at the bottom and scan it — the video is attached to this form.{short ? '' : ' No separate form to fill out.'}</div>
 );
@@ -172,7 +172,8 @@ function Mag() {
   const evalTable = (comments: boolean) => (
     <table className="pf-t">
       <thead><tr><th>Skill</th><th style={{ width: comments ? '11%' : '15%' }}>Value</th><th style={{ width: comments ? '11%' : '13%' }}>ND</th><th style={{ width: comments ? '11%' : '13%' }}>EG</th><th style={{ width: comments ? '12%' : '16%' }}>Bonus</th>{comments && <th style={{ width: '27%' }}>Comments</th>}</tr></thead>
-      <tbody>{rows(8, comments ? 6 : 5)}</tbody>
+      {/* The judges' tables (no Comments column) get tall rows: they fill the page down to the stub's cut line. */}
+      <tbody>{rows(8, comments ? 6 : 5, comments ? undefined : 27)}</tbody>
     </table>
   );
   return (
