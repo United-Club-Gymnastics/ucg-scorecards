@@ -112,9 +112,9 @@ const RULE: Record<Discipline, string> = {
 };
 
 const Ln = ({ w, flex, h }: { w?: number | string; flex?: number; h?: number }) => <span className="pf-ln" style={{ width: w, flex, height: h }} />;
-const rows = (n: number, cols: number) => Array.from({ length: n }, (_, r) => <tr key={r}>{Array.from({ length: cols }, (_, c) => <td key={c} />)}</tr>);
-const Video = ({ short }: { short?: boolean }) => (
-  <div className="pf-video"><b>Got video?</b> Tear off the stub at the bottom and scan it — the video is attached to this form.{short ? '' : ' No separate form to fill out.'}</div>
+const rows = (n: number, cols: number, h?: number) => Array.from({ length: n }, (_, r) => <tr key={r} style={h ? { height: h } : undefined}>{Array.from({ length: cols }, (_, c) => <td key={c} style={h ? { height: h } : undefined} />)}</tr>);
+const Video = () => (
+  <div className="pf-video"><b>Got video?</b> Scan the stub at the bottom to upload a video of the routine. It’s automatically added to the online copy of this inquiry.</div>
 );
 const ScoringBox = ({ w }: { w?: number }) => (
   <div className="pf-box" style={{ width: w }}>
@@ -168,11 +168,15 @@ function Wag() {
   );
 }
 
+// Row heights (px) for the MAG form, tuned so the page fills down to the stub's cut line (forms are cut with scissors).
+const MAG_SUGGESTED_ROW = 22;
+const MAG_JUDGE_ROW = 27;
+
 function Mag() {
   const evalTable = (comments: boolean) => (
-    <table className="pf-t">
+    <table className={comments ? 'pf-t' : 'pf-t pf-t-slim'}>
       <thead><tr><th>Skill</th><th style={{ width: comments ? '11%' : '15%' }}>Value</th><th style={{ width: comments ? '11%' : '13%' }}>ND</th><th style={{ width: comments ? '11%' : '13%' }}>EG</th><th style={{ width: comments ? '12%' : '16%' }}>Bonus</th>{comments && <th style={{ width: '27%' }}>Comments</th>}</tr></thead>
-      <tbody>{rows(8, comments ? 6 : 5)}</tbody>
+      <tbody>{rows(8, comments ? 6 : 5, comments ? MAG_SUGGESTED_ROW : MAG_JUDGE_ROW)}</tbody>
     </table>
   );
   return (
@@ -180,15 +184,14 @@ function Mag() {
       <div className="pf-line"><b>Athlete Name:</b><Ln flex={2} /><b>Club:</b><Ln flex={1.5} /><b>Session:</b><Ln w={70} /></div>
       <div className="pf-line"><b>Email</b><span className="pf-note">(we email you the result)</span><Ln flex={1} /></div>
       <div className="pf-line"><b>Phone Number:</b><Ln flex={1} /><b>Level (circle one):</b><span style={{ width: 200, display: 'flex', justifyContent: 'space-around' }}><span>Dev</span><span>Int</span><span>Adv</span></span></div>
-      <div className="pf-line" style={{ gap: 16 }}><b>Event (circle one):</b><span>Floor</span><span>Pommel Horse</span><span>Rings</span><span>Vault</span><span>Parallel Bars</span><span>High Bar</span></div>
-      <div className="pf-line" style={{ gap: 10 }}><b>Start value flashed:</b><Ln w={60} /><b>Final score flashed:</b><Ln w={60} /></div>
+      <div className="pf-line" style={{ gap: 11, whiteSpace: 'nowrap' }}><b>Apparatus (circle one):</b><span>FX</span><span>PH</span><span>SR</span><span>VT</span><span>PB</span><span>HB</span><b style={{ marginLeft: 'auto' }}>Start value flashed:</b><Ln w={56} /><b>Final score flashed:</b><Ln w={56} /></div>
       <div className="pf-split" style={{ gap: 16 }}>
         <div className="pf-col" style={{ gap: 5 }}>
           <div className="pf-line" style={{ gap: 10 }}><b className="pf-u">Suggested Evaluation:</b><b>Suggested SV:</b><Ln w={60} /></div>
           {evalTable(true)}
         </div>
         <div className="pf-col" style={{ flex: 'none', width: 200, gap: 6 }}>
-          <Video short />
+          <Video />
           <b className="pf-u">Additional Notes (Optional):</b>
         </div>
       </div>
