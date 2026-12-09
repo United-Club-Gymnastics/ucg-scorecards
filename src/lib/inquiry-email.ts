@@ -27,26 +27,33 @@ export const attachmentName = (number: string) => `Inquiry ${number} - completed
 export function buildResultEmail(meetName: string, i: EmailInquiry, opts: { attached: boolean } = { attached: true }): ResultEmail {
   const meet = meetName.trim() || 'UCG Nationals';
   const event = `${eventName(i.discipline, i.event)} · ${squadLabel(i.event, i.squad)}`;
+  // The result comes first, in a box with the judges' notes; the inquiry's details follow.
   const rows: [string, string][] = [
     ['Inquiry', i.number],
     ['Athlete', i.club ? `${i.athlete} (${i.club})` : i.athlete],
     ['Session', i.sessionTitle],
     ['Event', event],
     ...(i.categories.length ? [['Inquiring about', i.categories.join(', ')] as [string, string]] : []),
-    ['Result', resultLine(i)],
   ];
+  const result = resultLine(i);
   const note = i.resultNote.trim();
+  const intro = `The judges have reviewed the score inquiry handed in at ${meet}, and you can find the result below.`;
   const closing = opts.attached ? 'A photo of the completed inquiry form is attached.' : '';
   const subject = `${meet}: result of score inquiry ${i.number} (${i.athlete}, ${eventName(i.discipline, i.event)})`;
 
   const text = [
     'Hello,',
     '',
-    `The judges have reviewed the score inquiry handed in at ${meet}.`,
+    intro,
     '',
+    '========================================',
+    `RESULT: ${result}`,
+    ...(note ? ['', "Judges' notes:", note] : []),
+    '========================================',
+    '',
+    'Inquiry details',
     ...rows.map(([k, v]) => `${k}: ${v}`),
     '',
-    ...(note ? ["Judges' notes:", note, ''] : []),
     ...(closing ? [closing, ''] : []),
     'Questions? Reply to this email.',
     '',
@@ -57,11 +64,18 @@ export function buildResultEmail(meetName: string, i: EmailInquiry, opts: { atta
   const cell = 'padding:4px 14px 4px 0;vertical-align:top;';
   const html = `<!DOCTYPE html><html><body style="margin:0;padding:20px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.45;color:#1b2430;">
 <p>Hello,</p>
-<p>The judges have reviewed the score inquiry handed in at ${esc(meet)}.</p>
-<table role="presentation" style="border-collapse:collapse;margin:0 0 14px;">
-${rows.map(([k, v]) => `<tr><td style="${cell}color:#555;">${esc(k)}</td><td style="${cell}${k === 'Result' ? 'font-weight:bold;' : ''}">${esc(v)}</td></tr>`).join('\n')}
+<p>${esc(intro)}</p>
+<table role="presentation" width="100%" style="border-collapse:collapse;margin:0 0 20px;max-width:600px;">
+<tr><td style="border:2px solid #1b2430;border-left:8px solid #1b2430;background:#eef3f7;padding:14px 18px;">
+<div style="font-size:12px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:#1b2430;margin:0 0 4px;">Result</div>
+<div style="font-size:21px;font-weight:bold;line-height:1.3;color:#1b2430;">${esc(result)}</div>
+${note ? `<div style="margin:12px 0 2px;font-weight:bold;">Judges’ notes</div>\n<div style="white-space:pre-wrap;">${esc(note)}</div>` : ''}
+</td></tr>
 </table>
-${note ? `<p style="margin:0 0 4px;color:#555;">Judges’ notes</p>\n<p style="margin:0 0 14px;white-space:pre-wrap;">${esc(note)}</p>` : ''}
+<p style="margin:0 0 4px;font-weight:bold;">Inquiry details</p>
+<table role="presentation" style="border-collapse:collapse;margin:0 0 14px;">
+${rows.map(([k, v]) => `<tr><td style="${cell}color:#555;">${esc(k)}</td><td style="${cell}">${esc(v)}</td></tr>`).join('\n')}
+</table>
 ${closing ? `<p>${closing}</p>` : ''}
 <p>Questions? Reply to this email.</p>
 <p>${FROM_NAME}<br>${esc(meet)}</p>

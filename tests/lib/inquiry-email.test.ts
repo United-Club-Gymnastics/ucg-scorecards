@@ -55,16 +55,20 @@ describe('the result email', () => {
     expect(e.text).toContain('Athlete: Ivo Invented09 (Beta Flyers)');
     expect(e.text).toContain('Event: Uneven Bars · Squad C');
     expect(e.text).toContain('Inquiring about: Start Value, Neutral Deductions');
-    expect(e.text).toContain('Result: Score changed from 12.780 to 12.880.');
+    expect(e.text).toContain('handed in at Demo Nationals 2027, and you can find the result below.');
+    expect(e.text).toContain('RESULT: Score changed from 12.780 to 12.880.');
     expect(e.text).toContain("Judges' notes:\nStart value confirmed at 4.4.\nThe connection bonus was credited.");
+    // the result comes before the details
+    expect(e.text.indexOf('RESULT:')).toBeLessThan(e.text.indexOf('Inquiry details'));
     expect(e.text).toContain('A photo of the completed inquiry form is attached.');
     expect(e.text).toMatch(/UCG Nationals Inquiries\nDemo Nationals 2027$/);
-    expect(e.html).toContain('<td style="padding:4px 14px 4px 0;vertical-align:top;font-weight:bold;">Score changed from 12.780 to 12.880.</td>');
+    expect(e.html).toContain('font-size:21px;font-weight:bold;line-height:1.3;color:#1b2430;">Score changed from 12.780 to 12.880.</div>');
+    expect(e.html).toContain('and you can find the result below.</p>');
   });
 
   it('leaves out the old and new score when nothing changed, and the photo line when none is attached', () => {
     const e = buildResultEmail('', { ...inq, outcome: 'nochange', oldScore: '', newScore: '' }, { attached: false });
-    expect(e.text).toContain('Result: No change to the score.');
+    expect(e.text).toContain('RESULT: No change to the score.');
     expect(e.text).not.toContain('12.');
     expect(e.text).not.toContain('attached');
     expect(e.subject.startsWith('UCG Nationals:')).toBe(true);
