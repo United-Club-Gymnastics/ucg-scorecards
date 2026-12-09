@@ -55,6 +55,16 @@
 .inq-scores { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
 .inq-scores .inq-field { width: 110px; margin: 0; }
 .inq-videos { display: flex; flex-direction: column; gap: 16px; }
+/* the result email (scoring panel, stub page) */
+.inq-field > span.inq-hint { font-size: 13px; font-weight: 400; }
+.inq-note { resize: vertical; min-height: 96px; font-family: inherit; line-height: 1.4; }
+.inq-check { display: flex; gap: 12px; align-items: flex-start; font-size: 14.5px; cursor: pointer; overflow-wrap: anywhere; }
+.inq-check input { width: 22px; height: 22px; margin-top: 1px; accent-color: var(--coral-500); flex: none; }
+.inq-preview { margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ice-100); padding: 8px 12px; }
+.inq-preview summary { cursor: pointer; font-weight: 700; font-size: 14px; min-height: 30px; display: list-item; }
+.inq-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; font-size: 13.5px; margin: 0; line-height: 1.45; }
+.inq-summary { white-space: pre-wrap; border-left: 3px solid var(--navy-600); padding-left: 10px; }
+.inq-email { overflow-wrap: anywhere; }
 .inq-vtitle { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 6px; font-size: 14px; font-weight: 600; }
 
 .inq-judge { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }

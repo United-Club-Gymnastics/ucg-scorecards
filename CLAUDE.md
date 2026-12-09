@@ -6,7 +6,9 @@ Apparatus → Squad (→ Page) to view, zoom and download it. **Read `docs/spec.
 
 React + TypeScript + Vite on GitHub Pages. Firebase project **`ucg-lineups`** (shared with Lineups): Firestore (read only from
 here: meets, `sheetLists`, `admins`), Storage (`scorecards/…`), Auth (anonymous for phones, Google for admins). Push to `main`
-runs tests and deploys the site. **`storage.rules` is deployed by hand, only with Julia's go-ahead.** `firestore.rules` lives in
+runs tests and deploys the site. **`storage.rules` is deployed by hand, only with Julia's go-ahead.** So is the Cloud Function in `functions/`
+(`npx firebase deploy --only functions:scorecards --project ucg-lineups`; it needs the secret `GMAIL_APP_PASSWORD` and
+`functions/.env.ucg-lineups` with `GMAIL_SMTP_USER`, both kept out of git). `firestore.rules` lives in
 ucg-lineups and is never deployed from here (`firebase.json` has no `firestore` key on purpose).
 
 ## Where things live
@@ -18,6 +20,7 @@ ucg-lineups and is never deployed from here (`firebase.json` has no `firestore` 
 | Pure logic (links, labels, geometry, QR check, retry, picks) | `src/lib/` (`capture.ts`, `store.ts`, `firebase.ts` touch the browser/Firebase) |
 | Screens | `src/pages/` |
 | Security | `storage.rules` (+ `tests/rules/`) |
+| Result email (Cloud Function, deployed by hand) | `functions/` (shares `src/lib/inquiry-email.ts`) |
 
 ## Working style
 

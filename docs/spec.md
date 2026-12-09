@@ -80,3 +80,13 @@ staff QR at the top (`#/i/<meet>/<number>`) and a tear-off athlete stub whose QR
 - **Videos**: anyone with the stub uploads (≤ 500 MB, any time); stored at `inquiries/<meet>/<number>/videos/<key>/…` with a
   record in `meets/{meet}/inquiryVideos`. A video newer than the last time staff opened the videos shows as NEW.
 - The scorecard on the admin page lists inquiries filed against it; the inquiry screen shows that scorecard's photo.
+- **Result email** (Julia, 2026-12-08): closing an inquiry emails the result to whoever handed it in, from
+  "UCG Nationals Inquiries" `<info@unitedclubgymnastics.org>` (replies go to info@). It holds the athlete, event, what they
+  inquired about, the result (old → new score when it changed), scoring's summary of the judge's decision (required at close)
+  and, attached, the newest photo of the completed form.
+  - The address: the athlete types it on the stub page (`meets/{meet}/inquiryContacts/{number}`, staff read only), or the
+    rules desk types it at check-in from the form's new Email line (`inquiries.email`). The stub's wins.
+  - Scoring can untick the email at close. Closing sets `emailTo` and `emailRequestedAt`; **Send again** sets them again.
+  - A Cloud Function in this repo (`functions/`, deployed by hand to ucg-lineups, us-central1) sends once per
+    `emailRequestedAt` through Gmail SMTP, logs it to `meets/{meet}/inquiryMail` (admins), and writes `emailStatus` /
+    `emailStatusFor` / `emailError` back for staff. A failure shows on the inquiry and as EMAIL FAILED in the queue.

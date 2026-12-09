@@ -8,7 +8,7 @@ import { getDownloadURL, list, listAll, ref, uploadBytes, uploadBytesResumable, 
 import type { Discipline } from './apparatus';
 import { auth, db, storage } from './firebase';
 import {
-  formPhotoFolder, formPhotoInfo, newKey, newStaffCode, parseInquiry, parseVideo, type FormStage, type Inquiry, type InquiryVideo,
+  cleanEmail, formPhotoFolder, formPhotoInfo, MAX_NOTE, newKey, newStaffCode, parseInquiry, parseVideo, type FormStage, type Inquiry, type InquiryVideo,
 } from './inquiry';
 import { rosterFromPublicSheet, type RosterEntry } from './roster';
 import { photoTime } from './sheet';
@@ -127,6 +127,8 @@ export interface CheckIn {
   squad: string;
   categories: string[];
   byHand: boolean;
+  /** The inquirer's email from the paper ('' when none). */
+  email: string;
   by: string;
 }
 
@@ -135,7 +137,7 @@ export async function checkIn(meetId: string, c: CheckIn): Promise<void> {
   await setDoc(meetDoc(meetId, 'inquiries', c.number), {
     number: c.number, discipline: c.discipline, status: 'judge',
     athlete: c.athlete, club: c.club, sessionId: c.sessionId, sessionTitle: c.sessionTitle, event: c.event, squad: c.squad,
-    categories: c.categories, byHand: c.byHand,
+    categories: c.categories, byHand: c.byHand, email: c.email,
     checkedInAt: serverTimestamp(), checkedInBy: c.by,
     judgeDoneAt: null, judgeDoneBy: '', outcome: '', oldScore: '', newScore: '', closedAt: null, closedBy: '',
     videosSeenAt: null, updatedAt: serverTimestamp(),
@@ -146,7 +148,7 @@ export async function checkIn(meetId: string, c: CheckIn): Promise<void> {
 export const editDetails = (meetId: string, number: string, c: Omit<CheckIn, 'number' | 'discipline' | 'by'>) =>
   updateDoc(meetDoc(meetId, 'inquiries', number), {
     athlete: c.athlete, club: c.club, sessionId: c.sessionId, sessionTitle: c.sessionTitle, event: c.event, squad: c.squad,
-    categories: c.categories, byHand: c.byHand, updatedAt: serverTimestamp(),
+    categories: c.categories, byHand: c.byHand, email: c.email, updatedAt: serverTimestamp(),
   });
 
 /** The judge has written the decision on the paper: scoring is flagged. */
@@ -157,16 +159,22 @@ export const judgeDone = (meetId: string, number: string, by: string) =>
 export const backToJudge = (meetId: string, number: string) =>
   updateDoc(meetDoc(meetId, 'inquiries', number), { status: 'judge', judgeDoneAt: null, judgeDoneBy: '', updatedAt: serverTimestamp() });
 
-/** Scoring records the outcome: done. */
-export const closeInquiry = (meetId: string, number: string, o: { outcome: 'changed' | 'nochange'; oldScore: string; newScore: string; by: string }) =>
+/** Scoring records the outcome and the summary: done. With an address, the server emails the result (once per request). */
+export const closeInquiry = (meetId: string, number: string, o: { outcome: 'changed' | 'nochange'; oldScore: string; newScore: string; note: string; emailTo: string; by: string }) =>
   updateDoc(meetDoc(meetId, 'inquiries', number), {
     status: 'done', outcome: o.outcome, oldScore: o.outcome === 'changed' ? o.oldScore.trim().slice(0, 20) : '',
-    newScore: o.outcome === 'changed' ? o.newScore.trim().slice(0, 20) : '', closedAt: serverTimestamp(), closedBy: o.by, updatedAt: serverTimestamp(),
+    newScore: o.outcome === 'changed' ? o.newScore.trim().slice(0, 20) : '', resultNote: o.note.trim().slice(0, MAX_NOTE),
+    emailTo: o.emailTo, emailRequestedAt: o.emailTo ? serverTimestamp() : null,
+    closedAt: serverTimestamp(), closedBy: o.by, updatedAt: serverTimestamp(),
   });
 
-/** Reopens a done inquiry for scoring (a mistake in the outcome). */
+/** Emails the result again (it failed, or the address was corrected). */
+export const sendResultAgain = (meetId: string, number: string, emailTo: string) =>
+  updateDoc(meetDoc(meetId, 'inquiries', number), { emailTo, emailRequestedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+
+/** Reopens a done inquiry for scoring (a mistake in the outcome). The summary stays, to edit; closing again re-sends. */
 export const reopenInquiry = (meetId: string, number: string) =>
-  updateDoc(meetDoc(meetId, 'inquiries', number), { status: 'scoring', outcome: '', oldScore: '', newScore: '', closedAt: null, closedBy: '', updatedAt: serverTimestamp() });
+  updateDoc(meetDoc(meetId, 'inquiries', number), { status: 'scoring', outcome: '', oldScore: '', newScore: '', closedAt: null, closedBy: '', emailRequestedAt: null, updatedAt: serverTimestamp() });
 
 /** Staff opened the videos: a later video shows as new again. */
 export const markVideosSeen = (meetId: string, number: string) =>
@@ -209,6 +217,21 @@ export const recordVideo = (meetId: string, v: { number: string; key: string; pa
   addDoc(collection(db, 'meets', meetId, 'inquiryVideos'), { ...v, name: v.name.slice(0, 120), at: serverTimestamp() });
 
 export const fileUrl = (path: string): Promise<string> => getDownloadURL(ref(storage, path));
+
+// --- the inquirer's email from the stub ---------------------------------------------------------------------------------
+
+/** The athlete stub: where to email the result. Anyone holding the stub may set it (the rules check the key); only staff read it. */
+export async function saveStubEmail(meetId: string, number: string, key: string, email: string): Promise<void> {
+  const e = cleanEmail(email);
+  if (!e) throw new Error('not an email');
+  await setDoc(meetDoc(meetId, 'inquiryContacts', number), { number, key, email: e, at: serverTimestamp() });
+}
+
+/** Staff: the email the athlete gave on the stub page ('' when none). */
+export async function loadStubEmail(meetId: string, number: string): Promise<string> {
+  const snap = await getDoc(meetDoc(meetId, 'inquiryContacts', number));
+  return snap.exists() && typeof snap.data().email === 'string' ? snap.data().email : '';
+}
 
 // --- form photos ----------------------------------------------------------------------------------------------------
 

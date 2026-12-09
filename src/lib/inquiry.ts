@@ -7,6 +7,8 @@
 //   meets/{m}/inquiryForms/{number} = { discipline, key, printedAt }        printed forms (admins write; staff read)
 //   meets/{m}/inquiries/{number}    = Inquiry fields below                   checked-in inquiries (staff read/write)
 //   meets/{m}/inquiryVideos/{id}    = { number, key, path, name, size, at } one per uploaded video (anyone with the key adds)
+//   meets/{m}/inquiryContacts/{n}   = { number, key, email, at }            the result email typed on the stub (key holder; staff read)
+//   meets/{m}/inquiryMail/{n}-{ms}  = the server's log of result emails     (functions/; admins read)
 //   meets/{m}/private/staff         = { code }                               the Staff QR's code (admins)
 //   meets/{m}/staffDevices/{uid}    = { code, name, at }                     a device unlocked as staff
 // Storage: inquiries/<m>/<number>/form/<intake|final>-<time>-<6>.jpg and inquiries/<m>/<number>/videos/<key>/<time>-<6>.<ext>.
@@ -111,6 +113,19 @@ export interface Inquiry {
   closedBy: string;
   /** When staff last opened this inquiry's videos: a video added after it shows as new. */
   videosSeenAt: Date | null;
+  /** The inquirer's email as the rules desk typed it from the paper ('' when none). The stub page can give one too
+   *  (inquiryContacts/{number}); that one wins, since the athlete typed it themself. */
+  email: string;
+  /** Scoring's summary of the judge's decision, for the result email. */
+  resultNote: string;
+  /** Where the result email goes, fixed when it is requested ('' = no email). */
+  emailTo: string;
+  /** Set by scoring when closing (or "Send again"): the server emails the result once per value. */
+  emailRequestedAt: Date | null;
+  /** Written only by the server: how the email for `emailStatusFor` (= the emailRequestedAt it answered) went. */
+  emailStatus: '' | 'sent' | 'failed';
+  emailStatusFor: Date | null;
+  emailError: string;
   updatedAt: Date | null;
 }
 
@@ -148,8 +163,38 @@ export function parseInquiry(number: string, raw: unknown): Inquiry {
     closedAt: time(d.closedAt),
     closedBy: str(d.closedBy),
     videosSeenAt: time(d.videosSeenAt),
+    email: str(d.email, MAX_EMAIL),
+    resultNote: str(d.resultNote, MAX_NOTE),
+    emailTo: str(d.emailTo, MAX_EMAIL),
+    emailRequestedAt: time(d.emailRequestedAt),
+    emailStatus: d.emailStatus === 'sent' || d.emailStatus === 'failed' ? d.emailStatus : '',
+    emailStatusFor: time(d.emailStatusFor),
+    emailError: str(d.emailError, 300),
     updatedAt: time(d.updatedAt),
   };
+}
+
+// --- the result email -----------------------------------------------------------------------------------------------
+
+export const MAX_EMAIL = 254;
+export const MAX_NOTE = 2000;
+
+/** `name@example.com`, trimmed and lowercased, or null when it isn't one (one address; no spaces, commas or angle brackets). */
+export function cleanEmail(text: string): string | null {
+  const e = text.trim().toLowerCase();
+  return e.length <= MAX_EMAIL && /^[^\s@,;<>()"]+@[^\s@,;<>()"]+\.[a-z]{2,}$/.test(e) ? e : null;
+}
+
+/** The address the result goes to: the one the athlete typed on the stub page, else the rules desk's from the paper. */
+export const resultAddress = (inq: Pick<Inquiry, 'email'>, stubEmail: string): string => cleanEmail(stubEmail) ?? cleanEmail(inq.email) ?? '';
+
+export type EmailState = 'none' | 'sending' | 'sent' | 'failed';
+
+/** Where the latest requested email stands: the server's answer counts only if it answered this request. */
+export function emailState(i: Pick<Inquiry, 'emailRequestedAt' | 'emailStatus' | 'emailStatusFor'>): EmailState {
+  if (!i.emailRequestedAt) return 'none';
+  if (!i.emailStatus || i.emailStatusFor?.getTime() !== i.emailRequestedAt.getTime()) return 'sending';
+  return i.emailStatus;
 }
 
 export interface InquiryVideo {

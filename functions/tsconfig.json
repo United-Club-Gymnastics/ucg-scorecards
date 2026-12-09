@@ -1,0 +1,20 @@
+{
+  // The function shares the email builder with the site (src/lib/inquiry-email.ts and what it imports), so it compiles from the
+  // repo root: lib/functions/src/index.js and lib/src/lib/*.js. Only lib/ is uploaded on deploy.
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node10",
+    "target": "es2022",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "rootDir": "..",
+    "outDir": "lib",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "ignoreDeprecations": "6.0"
+  },
+  "include": ["src"]
+}
