@@ -114,7 +114,7 @@ const RULE: Record<Discipline, string> = {
 const Ln = ({ w, flex, h }: { w?: number | string; flex?: number; h?: number }) => <span className="pf-ln" style={{ width: w, flex, height: h }} />;
 const rows = (n: number, cols: number, h?: number) => Array.from({ length: n }, (_, r) => <tr key={r} style={h ? { height: h } : undefined}>{Array.from({ length: cols }, (_, c) => <td key={c} style={h ? { height: h } : undefined} />)}</tr>);
 const Video = ({ short }: { short?: boolean }) => (
-  <div className="pf-video"><b>Got video?</b> Tear off the stub at the bottom and scan it — the video is attached to this form.{short ? '' : ' No separate form to fill out.'}</div>
+  <div className="pf-video"><b>Got video?</b> Scan the stub at the bottom to upload a video of the routine. It’s automatically added to the online copy of this inquiry for the judges to review.{short ? '' : ' No separate form needed.'}</div>
 );
 const ScoringBox = ({ w }: { w?: number }) => (
   <div className="pf-box" style={{ width: w }}>
