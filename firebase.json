@@ -36,8 +36,7 @@
       "ignore": [
         "node_modules",
         ".git",
-        "*.local",
-        "src"
+        "*.local"
       ]
     }
   ]
