@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import QrCode from '../components/QrCode';
 import Select from '../components/Select';
 import type { Discipline } from '../lib/apparatus';
-import { DISCIPLINE_NAME, formatNumber, MAX_PRINT, outcomeText, STATUS_LABEL, staffUrl, type Inquiry } from '../lib/inquiry';
+import { DISCIPLINE_NAME, formatNumber, inBlock, MAX_PRINT, nextNumber, NUMBER_BLOCK, outcomeText, STATUS_LABEL, staffUrl, type Inquiry } from '../lib/inquiry';
 import { countStaffDevices, inquiriesForSheet, loadStaffCode, printedNumbers, resetStaffCode } from '../lib/inquiry-store';
 import { Queue } from './QueuePage';
 import './inquiry.css';
@@ -67,12 +67,12 @@ function InquirySetup({ meetId }: { meetId: string }) {
     return () => { live = false; };
   }, [meetId]);
 
-  // Numbers run on across all disciplines, so a number names one form: the next form starts after the highest printed.
-  const all = printed ? [...printed.WAG, ...printed.MAG, ...printed.TNT] : [];
-  const next = all.length ? Math.max(...all.map(Number)) + 1 : 1;
+  // Each discipline has its own block of numbers (MAG 1xxx, WAG 2xxx, T&T 3xxx): the next form follows the highest printed in it.
+  const block = NUMBER_BLOCK[discipline];
+  const next = printed ? nextNumber(discipline, printed[discipline]) : block.min;
   const firstN = first ? Number(first) : next;
   const countN = Number(count);
-  const okPrint = Number.isInteger(firstN) && firstN >= 1 && Number.isInteger(countN) && countN >= 1 && countN <= MAX_PRINT && firstN + countN - 1 <= 9999;
+  const okPrint = Number.isInteger(countN) && countN >= 1 && countN <= MAX_PRINT && inBlock(discipline, firstN) && inBlock(discipline, firstN + countN - 1);
 
   async function newCode() {
     if (code && !window.confirm('Make a new Staff QR? Every phone and tablet unlocked with the current one is locked again, and printed copies of it stop working.')) return;
@@ -102,13 +102,13 @@ function InquirySetup({ meetId }: { meetId: string }) {
 
       <h3>Print forms</h3>
       <p className="inq-muted">
-        Each form has its own number and QR codes. Numbers run on across WAG, MAG and T&amp;T.
+        Each form has its own number and QR codes. The first digit says which form it is: MAG 1xxx, WAG 2xxx, T&amp;T 3xxx.
         {printed && ` Printed so far: WAG ${printed.WAG.length}, MAG ${printed.MAG.length}, T&T ${printed.TNT.length}.`}
       </p>
       <div className="adm-picks">
         <label className="adm-field">
           <span>Form</span>
-          <Select aria-label="Form" value={discipline} onChange={(v) => setDiscipline(v as Discipline)} options={(['WAG', 'MAG', 'TNT'] as Discipline[]).map((d) => ({ value: d, label: DISCIPLINE_NAME[d] }))} />
+          <Select aria-label="Form" value={discipline} onChange={(v) => { setDiscipline(v as Discipline); setFirst(''); }} options={(['WAG', 'MAG', 'TNT'] as Discipline[]).map((d) => ({ value: d, label: DISCIPLINE_NAME[d] }))} />
         </label>
         <label className="adm-field">
           <span>First number</span>
@@ -122,7 +122,7 @@ function InquirySetup({ meetId }: { meetId: string }) {
       <p style={{ marginTop: 10 }}>
         {okPrint
           ? <a className="btn primary" href={`#/print/${enc(meetId)}/${discipline}/${firstN}/${countN}`} target="_blank" rel="noreferrer">Open forms {formatNumber(firstN)}–{formatNumber(firstN + countN - 1)} to print</a>
-          : <span className="adm-banner warn" role="status">Pick a first number from 1 and up to {MAX_PRINT} forms (numbers stop at 9999).</span>}
+          : <span className="adm-banner warn" role="status">{DISCIPLINE_NAME[discipline]} forms are numbered {formatNumber(block.min)}–{formatNumber(block.max)}. Pick a first number in that range and up to {MAX_PRINT} forms.</span>}
       </p>
       <p className="inq-muted">Reprinting a number keeps its codes, so either copy’s stub still works.</p>
     </>

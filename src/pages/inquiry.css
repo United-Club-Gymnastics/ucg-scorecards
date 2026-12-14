@@ -34,7 +34,7 @@
 .inq-checks input { width: 22px; height: 22px; accent-color: var(--coral-500); flex: none; }
 .inq-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .inq-chip { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1.5px solid var(--navy-600); background: var(--white); color: var(--navy-800); font-size: 14.5px; font-weight: 600; cursor: pointer; text-align: left; }
-.inq-chip[aria-pressed='true'], .inq-chip[aria-current='true'] { background: var(--navy-800); color: var(--white); border-color: var(--navy-800); }
+.inq-chip[aria-pressed='true'], .inq-chip[aria-current='true'], .inq-chip[aria-checked='true'] { background: var(--navy-800); color: var(--white); border-color: var(--navy-800); }
 .inq-chip:focus-visible { outline: 2px solid var(--coral-text); outline-offset: 2px; }
 .inq-input { width: 100%; font-size: 16px; padding: 11px 12px; border: 1.5px solid var(--line); border-radius: var(--radius-sm); background: var(--white); color: var(--ink); }
 .inq-input:focus { outline: none; border-color: var(--coral-500); box-shadow: 0 0 0 3px rgba(244, 105, 73, .15); }

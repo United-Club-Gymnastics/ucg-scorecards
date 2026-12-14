@@ -22,6 +22,21 @@ export const SITE = 'https://scorecards.unitedclubgymnastics.org';
 export const formatNumber = (n: number): string => String(n).padStart(4, '0');
 export const isNumber = (s: string): boolean => /^\d{4}$/.test(s) && s !== '0000';
 
+/** Each discipline prints its own block of numbers, so the first digit says which form it is: MAG 1001–1999, WAG 2001–2999,
+ *  T&T 3001–3999 (Julia, 2026-12-14). Forms printed before this keep their old numbers and still check in. */
+export const NUMBER_BLOCK: Record<Discipline, { min: number; max: number }> = {
+  MAG: { min: 1001, max: 1999 },
+  WAG: { min: 2001, max: 2999 },
+  TNT: { min: 3001, max: 3999 },
+};
+export const inBlock = (d: Discipline, n: number): boolean => n >= NUMBER_BLOCK[d].min && n <= NUMBER_BLOCK[d].max;
+
+/** The next number to print for a discipline: one after the highest printed in its block, or the block's first number. */
+export function nextNumber(d: Discipline, printed: string[]): number {
+  const mine = printed.map(Number).filter((n) => inBlock(d, n));
+  return mine.length ? Math.max(...mine) + 1 : NUMBER_BLOCK[d].min;
+}
+
 /** What someone typed ("142", "#0142", " 0142 ") as a form number, or null. */
 export function readNumber(text: string): string | null {
   const m = /^\s*#?\s*(\d{1,4})\s*$/.exec(text);

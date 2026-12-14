@@ -1,5 +1,5 @@
-// `#/v/<meetId>/<number>-<key>`: the athlete's tear-off stub. Anyone holding it adds a video to that inquiry, any time — before
-// or after the form is handed in. Upload only: nothing here shows the inquiry or other videos. The rules check the key against
+// `#/v/<meetId>/<number>-<key>`: the athlete's tear-off stub. Anyone holding it adds a video to that inquiry. The process is
+// video first: upload, then hand the form in, and the rules desk confirms the video arrived at check-in (late uploads still work). Upload only: nothing here shows the inquiry or other videos. The rules check the key against
 // the printed form's. A weak signal keeps trying (2 s → 30 s, and at once when the phone is back online) while the page is open.
 // The athlete can also leave an email for the result (only staff can read it back; this phone remembers what it saved).
 import { useEffect, useRef, useState } from 'react';
@@ -78,7 +78,7 @@ export default function VideoUploadPage() {
       </header>
 
       <section className="inq-card">
-        <p>The judge sees it as soon as they open your form. You can add it any time before your inquiry is processed.</p>
+        <p><b>Upload it before you hand in your form</b>: the rules desk checks it has arrived. The judge sees it as soon as they open your form.</p>
         <ul className="inq-muted" style={{ margin: '0 0 12px', paddingLeft: 18 }}>
           <li>The whole routine is fine — the judge can skip to the moment.</li>
           <li>Up to {sizeText(MAX_VIDEO_BYTES)} per video. Add more than one if you need to.</li>

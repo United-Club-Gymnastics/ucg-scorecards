@@ -113,7 +113,7 @@ export function Queue({ meetId, embedded = false }: { meetId: string; embedded?:
         </div>
         <form className="q-open" onSubmit={(e) => { e.preventDefault(); go(); }}>
           <label htmlFor="q-num" className="inq-muted">Open #</label>
-          <input id="q-num" className="inq-input" inputMode="numeric" value={open} onChange={(e) => setOpen(e.target.value)} placeholder="0142" />
+          <input id="q-num" className="inq-input" inputMode="numeric" value={open} onChange={(e) => setOpen(e.target.value)} placeholder="2142" />
           <button type="submit" className="btn ghost" disabled={!readNumber(open)}>Open</button>
         </form>
       </div>
