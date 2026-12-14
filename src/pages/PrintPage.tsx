@@ -7,8 +7,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import QrCode from '../components/QrCode';
-import { formatNumber, formUrl, inBlock, MAX_PRINT, staffUrl, stubUrl } from '../lib/inquiry';
-import { loadStaffCode, prepareForms } from '../lib/inquiry-store';
+import { formatNumber, formUrl, inBlock, MAX_PRINT, nextNumber, staffUrl, stubUrl } from '../lib/inquiry';
+import { loadStaffCode, prepareForms, printedNumbers, releaseForms } from '../lib/inquiry-store';
 import type { Discipline } from '../lib/apparatus';
 import { loadMeetSettings } from '../lib/store';
 import { useAdmin } from './use-staff';
@@ -35,20 +35,27 @@ export default function PrintPage() {
   if (!route) return <main className="pf-screen"><p className="inq-banner err" role="alert">This print link isn’t right. Open it again from Scorecard photos → Inquiries.</p></main>;
   if (admin === undefined) return <main className="pf-screen"><p role="status">Checking access…</p></main>;
   if (!admin) return <main className="pf-screen"><p className="inq-banner warn" role="alert">Admins only. Sign in on the Scorecard photos page first, then open this link again.</p></main>;
-  return route.kind === 'staff' ? <StaffSheet meetId={route.meetId} /> : <Forms {...route} />;
+  return route.kind === 'staff' ? <StaffSheet meetId={route.meetId} /> : <Forms key={`${route.meetId}/${route.discipline}/${route.first}/${route.count}`} {...route} />;
 }
 
-function Toolbar({ children, ready }: { children: ReactNode; ready: boolean }) {
+function Toolbar({ children, ready, extra }: { children: ReactNode; ready: boolean; extra?: ReactNode }) {
   return (
     <div className="pf-bar no-print">
       <div>{children}</div>
-      <button type="button" className="btn primary" disabled={!ready} onClick={() => window.print()}>Print</button>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        {extra}
+        <button type="button" className="btn primary" disabled={!ready} onClick={() => window.print()}>Print</button>
+      </div>
     </div>
   );
 }
 
 function Forms({ meetId, discipline, first, count }: { meetId: string; discipline: Discipline; first: number; count: number }) {
   const [keys, setKeys] = useState<Map<string, string> | null>(null);
+  const [fresh, setFresh] = useState<string[]>([]);
+  const [released, setReleased] = useState<string[] | null>(null);
+  const [nextUp, setNextUp] = useState('');
+  const [releasing, setReleasing] = useState(false);
   const [error, setError] = useState('');
   const numbers = Array.from({ length: count }, (_, i) => formatNumber(first + i));
   const id = `${meetId}/${discipline}/${first}/${count}`;
@@ -57,15 +64,44 @@ function Forms({ meetId, discipline, first, count }: { meetId: string; disciplin
     let live = true;
     const nums = Array.from({ length: count }, (_, i) => formatNumber(first + i));
     prepareForms(meetId, discipline, nums).then(
-      (k) => live && setKeys(k),
+      (r) => { if (live) { setKeys(r.keys); setFresh(r.fresh); } },
       (e: Error) => live && setError(e.message.startsWith('Already printed') ? e.message : 'Could not save the form numbers. Check the connection and reload.'),
     );
     return () => { live = false; };
   }, [id, meetId, discipline, first, count]);
 
+  // 2001–2005 when the numbers run on, else 2001, 2003.
+  const span = (ns: string[]) => (ns.length > 1 && Number(ns[ns.length - 1]) - Number(ns[0]) === ns.length - 1 ? `${ns[0]}–${ns[ns.length - 1]}` : ns.join(', '));
+
+  // "Viewed, not printed": give back the numbers this page just saved, so the next print starts at them again.
+  async function release() {
+    if (!window.confirm(`Mark ${fresh.length === 1 ? 'form' : 'forms'} ${span(fresh)} as not printed?\n\nThose numbers will be printed again next time. Only do this if you did NOT print them: a printed copy would end up sharing its number with a new form, and its stub would stop working.`)) return;
+    setReleasing(true);
+    try {
+      const r = await releaseForms(meetId, fresh);
+      setNextUp(formatNumber(nextNumber(discipline, (await printedNumbers(meetId))[discipline])));
+      setReleased(r); setKeys(null);
+    } catch { window.alert('Could not update the form numbers. Check the connection and try again.'); } finally { setReleasing(false); }
+  }
+
+  if (released) {
+    const kept = fresh.filter((n) => !released.includes(n));
+    return (
+      <main className="pf-screen">
+        <p className="inq-banner ok" role="status">
+          {released.length ? `Marked as not printed: ${span(released)}.` : 'Nothing was changed.'}
+          {kept.length > 0 && ` ${kept.join(', ')} ${kept.length === 1 ? 'was' : 'were'} already checked in, so ${kept.length === 1 ? 'it keeps its' : 'they keep their'} number.`}
+          {nextUp && ` The next ${DISC_TITLE[discipline]} print starts at ${nextUp}.`} You can close this tab.
+        </p>
+      </main>
+    );
+  }
+
   return (
     <>
-      <Toolbar ready={!!keys}>
+      <Toolbar ready={!!keys} extra={keys && fresh.length > 0 && (
+        <button type="button" className="btn ghost" disabled={releasing} onClick={() => void release()}>{releasing ? 'Saving…' : 'Viewed, not printed'}</button>
+      )}>
         <b>{DISC_TITLE[discipline]} inquiry {count === 1 ? `form ${numbers[0]}` : `forms ${numbers[0]}–${numbers[numbers.length - 1]}`}</b> · {count} page{count === 1 ? '' : 's'}, US Letter, black and white.
         Print at 100% (“Actual size”), one side.
         {error && <p className="inq-banner err" role="alert">{error}</p>}

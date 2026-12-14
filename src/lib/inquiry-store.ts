@@ -78,7 +78,8 @@ export async function loadForm(meetId: string, number: string): Promise<FormReco
  * Admins, before printing: each number's stub key. A number printed before keeps its key (a reprint works with the first
  * copy's stub). A number printed before for another discipline is refused, naming the numbers.
  */
-export async function prepareForms(meetId: string, discipline: Discipline, numbers: string[]): Promise<Map<string, string>> {
+/** Saves the numbers about to be printed (a reprint keeps its key). `fresh` lists the numbers this call created. */
+export async function prepareForms(meetId: string, discipline: Discipline, numbers: string[]): Promise<{ keys: Map<string, string>; fresh: string[] }> {
   const existing = await getDocs(collection(db, 'meets', meetId, 'inquiryForms'));
   const have = new Map(existing.docs.map((d) => [d.id, toForm(d.data())]));
   const clash = numbers.filter((n) => { const f = have.get(n); return f && f.discipline !== discipline; });
@@ -95,7 +96,19 @@ export async function prepareForms(meetId: string, discipline: Discipline, numbe
     for (const n of fresh.slice(i, i + 400)) batch.set(meetDoc(meetId, 'inquiryForms', n), { discipline, key: keys.get(n), printedAt: serverTimestamp() });
     await batch.commit();
   }
-  return keys;
+  return { keys, fresh };
+}
+
+/** "Viewed, not printed" (Julia, 2026-12-14): gives back numbers that were just saved for printing but never printed, so the
+ *  next print starts at them again. Skips any number that has since been checked in. Returns the numbers released. */
+export async function releaseForms(meetId: string, numbers: string[]): Promise<string[]> {
+  const released: string[] = [];
+  for (const n of numbers) {
+    if ((await getDoc(meetDoc(meetId, 'inquiries', n))).exists()) continue;
+    await deleteDoc(meetDoc(meetId, 'inquiryForms', n));
+    released.push(n);
+  }
+  return released;
 }
 
 /** Admins: the printed numbers per discipline, for "Print forms" (the next free number). */

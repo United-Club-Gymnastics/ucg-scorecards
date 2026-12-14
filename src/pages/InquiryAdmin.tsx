@@ -64,7 +64,10 @@ function InquirySetup({ meetId }: { meetId: string }) {
       ([c, n, p]) => { if (live) { setCode(c); setDevices(n); setPrinted(p); setFailed(false); } },
       () => live && setFailed(true),
     );
-    return () => { live = false; };
+    // Coming back from the print tab: printing (or "Viewed, not printed") changed the numbers, so look again.
+    const again = () => { printedNumbers(meetId).then((p) => live && setPrinted(p), () => {}); };
+    window.addEventListener('focus', again);
+    return () => { live = false; window.removeEventListener('focus', again); };
   }, [meetId]);
 
   // Each discipline has its own block of numbers (MAG 1xxx, WAG 2xxx, T&T 3xxx): the next form follows the highest printed in it.

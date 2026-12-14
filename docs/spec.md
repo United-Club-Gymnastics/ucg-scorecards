@@ -71,7 +71,8 @@ staff QR at the top (`#/i/<meet>/<number>`) and a tear-off athlete stub whose QR
 
 - **Print** (admins): Scorecard photos → Inquiries → Print forms opens `#/print/<meet>/<WAG|MAG|TNT>/<first>/<count>`
   (≤ 200, US Letter, black and white). Printing saves `meets/{meet}/inquiryForms/{number}` = `{ discipline, key }`; a reprint
-  keeps the key.
+  keeps the key. **Viewed, not printed** (Julia, 2026-12-14) on that page deletes the numbers it just created (not reprints,
+  and not any checked in since), so the next print reuses them.
 - **Staff**: admins, or a phone/tablet that scanned the meet's Staff QR (`#/staff/<meet>/<code>`), which creates
   `meets/{meet}/staffDevices/{uid}`; the rules accept only the current code. "New code" deletes every staff device.
 - **Flow** (video first — Julia, 2026-12-14): an athlete who wants a video tears off the stub and uploads it *before* handing
