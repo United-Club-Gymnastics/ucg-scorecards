@@ -99,6 +99,7 @@ function InquiryScreen({ meetId, number, by }: { meetId: string; number: string;
         {!current && <p className="inq-muted">Blank form — not checked in yet. Checking in as {by}.</p>}
         <CheckInForm
           meetId={meetId} number={number} discipline={discipline} by={by} existing={editing ?? undefined}
+          videos={videos} onRecheckVideos={() => loadVideos(meetId, { number }).then(setVideos, () => {})}
           onDone={(r) => { if (!editing) setRoutingNote(r); setEditing(null); void refresh(); }}
           onCancel={editing ? () => setEditing(null) : undefined}
         />
@@ -163,7 +164,7 @@ function VideosCard({ number, videos, fresh, onSeen }: { number: string; videos:
   return (
     <section className="inq-card" aria-labelledby={`vid-${number}`}>
       <h2 id={`vid-${number}`}>Video{videos.length === 1 ? '' : 's'}{fresh && <span className="st new" style={{ marginLeft: 8 }}>New</span>}</h2>
-      {videos.length === 0 && <p className="inq-muted">No video yet. The athlete can add one from their stub at any time; it shows up here on its own.</p>}
+      {videos.length === 0 && <p className="inq-muted">No video yet. If the athlete adds one from their stub, it shows up here on its own.</p>}
       <div className="inq-videos">
         {videos.map((v, i) => (
           <div key={v.id}>

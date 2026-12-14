@@ -65,7 +65,8 @@ cancelled. Holds the whole zip in memory, so use a laptop for a big meet.
 
 ## 8. Score inquiries
 
-Paper forms stay (judges write on them). Each printed form has a number (0001–9999, running on across WAG, MAG and T&T), a
+Paper forms stay (judges write on them). Each printed form has a number whose first digit is its discipline (MAG 1001–1999, WAG 2001–2999, T&T 3001–3999 —
+Julia, 2026-12-14; forms printed earlier keep their 0xxx numbers and still work), a
 staff QR at the top (`#/i/<meet>/<number>`) and a tear-off athlete stub whose QR adds a video (`#/v/<meet>/<number>-<key>`).
 
 - **Print** (admins): Scorecard photos → Inquiries → Print forms opens `#/print/<meet>/<WAG|MAG|TNT>/<first>/<count>`
@@ -73,11 +74,13 @@ staff QR at the top (`#/i/<meet>/<number>`) and a tear-off athlete stub whose QR
   keeps the key.
 - **Staff**: admins, or a phone/tablet that scanned the meet's Staff QR (`#/staff/<meet>/<code>`), which creates
   `meets/{meet}/staffDevices/{uid}`; the rules accept only the current code. "New code" deletes every staff device.
-- **Flow**: the Rules Rep scans the form, checks eligibility, finds the athlete (search of Lineups' published sheets, or by
+- **Flow** (video first — Julia, 2026-12-14): an athlete who wants a video tears off the stub and uploads it *before* handing
+  the form in. The Rules Rep scans the form, checks eligibility, confirms the video has arrived ("Video uploaded", allowed only
+  once one has) or that none is wanted (not saved), finds the athlete (search of Lineups' published sheets, or by
   hand), taps the circled categories, photographs the form → status *With judge*. The judge opens the form's QR, watches any
   videos (pause, 0.1×–1×, frame step, ±2 s, loop), writes the decision on paper and taps Done → *Needs scoring* (coral banner
   and tab count on the queue `#/q/<meet>`). Scoring photographs the completed form, records changed/no change, closes → *Done*.
-- **Videos**: anyone with the stub uploads (≤ 500 MB, any time); stored at `inquiries/<meet>/<number>/videos/<key>/…` with a
+- **Videos**: anyone with the stub uploads (≤ 500 MB; late uploads still work); stored at `inquiries/<meet>/<number>/videos/<key>/…` with a
   record in `meets/{meet}/inquiryVideos`. A video newer than the last time staff opened the videos shows as NEW.
 - The scorecard on the admin page lists inquiries filed against it; the inquiry screen shows that scorecard's photo.
 - **Result email** (Julia, 2026-12-08): closing an inquiry emails the result to whoever handed it in, from

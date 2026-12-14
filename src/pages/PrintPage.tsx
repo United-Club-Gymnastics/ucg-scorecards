@@ -7,7 +7,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import QrCode from '../components/QrCode';
-import { formatNumber, formUrl, MAX_PRINT, staffUrl, stubUrl } from '../lib/inquiry';
+import { formatNumber, formUrl, inBlock, MAX_PRINT, staffUrl, stubUrl } from '../lib/inquiry';
 import { loadStaffCode, prepareForms } from '../lib/inquiry-store';
 import type { Discipline } from '../lib/apparatus';
 import { loadMeetSettings } from '../lib/store';
@@ -24,7 +24,8 @@ function parseRoute(path: string): Route | null {
   if (!f) return null;
   const first = Number(f[3]);
   const count = Number(f[4]);
-  if (first < 1 || count < 1 || count > MAX_PRINT || first + count - 1 > 9999) return null;
+  const d = f[2] as Discipline;
+  if (count < 1 || count > MAX_PRINT || !inBlock(d, first) || !inBlock(d, first + count - 1)) return null;
   return { meetId: decodeURIComponent(f[1]), kind: 'forms', discipline: f[2] as Discipline, first, count };
 }
 
@@ -98,7 +99,7 @@ function FormPage({ meetId, discipline, number, stubKey }: { meetId: string; dis
         <div className="pf-stub-text">
           <div className="pf-cap pf-stub-l">Athlete stub — tear off and keep</div>
           <div className="pf-cap pf-stub-h">{title} inquiry {number} · Add your video</div>
-          <div className="pf-stub-p">Scan with your phone to upload a video of the routine — any time, even after you hand in the form. Only judges and meet staff see it.</div>
+          <div className="pf-stub-p">Scan with your phone to upload a video of the routine before you hand in the form. Only judges and meet staff see it.</div>
         </div>
       </div>
     </section>
@@ -114,7 +115,7 @@ const RULE: Record<Discipline, string> = {
 const Ln = ({ w, flex, h }: { w?: number | string; flex?: number; h?: number }) => <span className="pf-ln" style={{ width: w, flex, height: h }} />;
 const rows = (n: number, cols: number, h?: number) => Array.from({ length: n }, (_, r) => <tr key={r} style={h ? { height: h } : undefined}>{Array.from({ length: cols }, (_, c) => <td key={c} style={h ? { height: h } : undefined} />)}</tr>);
 const Video = () => (
-  <div className="pf-video"><b>Got video?</b> Scan the stub at the bottom to upload a video of the routine. It’s automatically added to the online copy of this inquiry.</div>
+  <div className="pf-video"><b>Got video?</b> Upload it with the stub below before handing in this form. It’s automatically added to the online copy of this inquiry.</div>
 );
 const ScoringBox = ({ w }: { w?: number }) => (
   <div className="pf-box" style={{ width: w }}>

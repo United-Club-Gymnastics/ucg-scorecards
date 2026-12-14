@@ -1,11 +1,13 @@
 // The Rules Rep checks a paper inquiry form in (or corrects one): eligible, which athlete and scorecard, what the athlete
 // circled, and a photo of the form. The athlete comes from Lineups' published sheets (search by name or club); "Enter by hand"
 // covers anyone not on them, picking the scorecard from the session's sheet list.
+// Video comes first (Julia, 2026-12-14): the athlete uploads it from the stub *before* handing the form in, and the rep
+// confirms here that it has arrived, or that they don't want one, before the paper goes to the judge.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Select from '../components/Select';
 import type { Discipline } from '../lib/apparatus';
 import { shrinkPhoto } from '../lib/image';
-import { CATEGORIES, cleanEmail, DISCIPLINE_NAME, formPhotoPath, MAX_EMAIL, type Inquiry } from '../lib/inquiry';
+import { CATEGORIES, cleanEmail, clockTime, DISCIPLINE_NAME, formPhotoPath, MAX_EMAIL, type Inquiry, type InquiryVideo } from '../lib/inquiry';
 import { checkIn, editDetails, loadRoster, uploadFormPhoto } from '../lib/inquiry-store';
 import { searchRoster, type RosterEntry } from '../lib/roster';
 import { eventName, sessionTitle, squadLabel, type SheetList } from '../lib/sheet';
@@ -18,6 +20,9 @@ interface Props {
   by: string;
   /** Correcting an inquiry already checked in. */
   existing?: Inquiry;
+  /** Videos uploaded from this form's stub so far, and a way to look again. */
+  videos: InquiryVideo[];
+  onRecheckVideos: () => Promise<void>;
   onDone: (routing: string) => void;
   onCancel?: () => void;
 }
@@ -32,8 +37,10 @@ function routing(discipline: Discipline, title: string, event: string): string {
   return `Take the paper to the ${eventName(discipline, event)} judge${where}.`;
 }
 
-export default function CheckInForm({ meetId, number, discipline, by, existing, onDone, onCancel }: Props) {
+export default function CheckInForm({ meetId, number, discipline, by, existing, videos, onRecheckVideos, onDone, onCancel }: Props) {
   const editing = !!existing;
+  const [video, setVideo] = useState<'' | 'uploaded' | 'none'>('');
+  const [checking, setChecking] = useState(false);
   const [filled, setFilled] = useState(editing);
   const [notExecution, setNotExecution] = useState(editing);
   const [roster, setRoster] = useState<RosterEntry[] | null>(null);
@@ -82,7 +89,8 @@ export default function CheckInForm({ meetId, number, discipline, by, existing, 
       ? (() => { const s = picked.sheets.find((x) => sheetId(x) === sheet)!; return { athlete: picked.name, club: picked.club, sessionId: picked.sessionId, sessionTitle: picked.sessionTitle, event: s.event, squad: s.squad }; })()
       : null);
   const emailOk = !email.trim() || !!cleanEmail(email);
-  const ready = filled && notExecution && !!target && cats.length > 0 && (editing || !!photo) && emailOk;
+  const videoOk = editing || video === 'none' || (video === 'uploaded' && videos.length > 0);
+  const ready = filled && notExecution && videoOk && !!target && cats.length > 0 && (editing || !!photo) && emailOk;
 
   async function takePhoto(file: File) {
     setError('');
@@ -127,8 +135,32 @@ export default function CheckInForm({ meetId, number, discipline, by, existing, 
         </section>
       )}
 
+      {!editing && (
+        <section className="inq-card">
+          <h2>2. Video</h2>
+          <p className="inq-muted">If they want the judge to see a video, it must be uploaded from the form’s stub <b>before</b> you check the form in.</p>
+          {videos.length > 0 && (
+            <p className="inq-banner ok" role="status">
+              ✓ {videos.length === 1 ? 'A video has' : `${videos.length} videos have`} arrived: {videos.map((v) => `${v.name || 'video'} (${clockTime(v.at)})`).join(', ')}.
+            </p>
+          )}
+          <div className="inq-chips" role="radiogroup" aria-label="Video">
+            <button type="button" className="inq-chip" role="radio" aria-checked={video === 'uploaded'} onClick={() => setVideo('uploaded')}>Video uploaded</button>
+            <button type="button" className="inq-chip" role="radio" aria-checked={video === 'none'} onClick={() => setVideo('none')}>No video wanted</button>
+          </div>
+          {video === 'uploaded' && videos.length === 0 && (
+            <div className="inq-banner warn" role="alert">
+              <p style={{ margin: '0 0 8px' }}>No video has arrived for inquiry {number} yet. Hand the form back: they tear off the stub, scan it and upload the video, and wait for “Video uploaded”. Then check again.</p>
+              <button type="button" className="btn ghost" disabled={checking} onClick={() => { setChecking(true); void onRecheckVideos().finally(() => setChecking(false)); }}>
+                {checking ? 'Checking…' : 'Check again'}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
       <section className="inq-card">
-        <h2>{editing ? 'Athlete' : '2. Athlete'}</h2>
+        <h2>{editing ? 'Athlete' : '3. Athlete'}</h2>
         {!byHand && (
           <>
             {picked ? (
@@ -201,7 +233,7 @@ export default function CheckInForm({ meetId, number, discipline, by, existing, 
       </section>
 
       <section className="inq-card">
-        <h2>{editing ? 'Inquiring about' : '3. What are they inquiring about?'}</h2>
+        <h2>{editing ? 'Inquiring about' : '4. What are they inquiring about?'}</h2>
         <p className="inq-muted">Tap everything the athlete circled ({DISCIPLINE_NAME[discipline]} form).</p>
         <div className="inq-chips" role="group" aria-label="Inquiring about">
           {CATEGORIES[discipline].map((c) => <button key={c} type="button" className="inq-chip" aria-pressed={cats.includes(c)} onClick={() => toggleCat(c)}>{c}</button>)}
@@ -209,7 +241,7 @@ export default function CheckInForm({ meetId, number, discipline, by, existing, 
       </section>
 
       <section className="inq-card">
-        <h2>{editing ? 'Another photo of the form (optional)' : '4. Photo of the form'}</h2>
+        <h2>{editing ? 'Another photo of the form (optional)' : '5. Photo of the form'}</h2>
         <input ref={camera} className="inq-file" type="file" accept="image/*" capture="environment" tabIndex={-1} aria-hidden="true"
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void takePhoto(f); }} />
         {photo && <img className="inq-thumb" src={photo.url} alt={`Photo of inquiry form ${number}`} style={{ marginBottom: 10 }} />}
@@ -217,7 +249,7 @@ export default function CheckInForm({ meetId, number, discipline, by, existing, 
       </section>
 
       <section className="inq-card">
-        <h2>{editing ? 'Email for the result' : '5. Email for the result'} <span className="inq-muted" style={{ fontSize: 15, fontWeight: 400 }}>(optional)</span></h2>
+        <h2>{editing ? 'Email for the result' : '6. Email for the result'} <span className="inq-muted" style={{ fontSize: 15, fontWeight: 400 }}>(optional)</span></h2>
         <label className="inq-field">
           <span>Type the email written on the form. The result is emailed there when scoring closes the inquiry.</span>
           <input className="inq-input" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={MAX_EMAIL}

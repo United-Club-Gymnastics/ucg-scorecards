@@ -126,3 +126,26 @@ describe('videos', () => {
     expect(sizeText(100)).toBe('1 KB');
   });
 });
+
+describe('form number blocks (MAG 1xxx, WAG 2xxx, T&T 3xxx)', () => {
+  it('starts each discipline at its own block', async () => {
+    const { nextNumber } = await import('../../src/lib/inquiry');
+    expect(nextNumber('MAG', [])).toBe(1001);
+    expect(nextNumber('WAG', [])).toBe(2001);
+    expect(nextNumber('TNT', [])).toBe(3001);
+  });
+  it('carries on after the highest printed in the block, ignoring old 0xxx numbers', async () => {
+    const { nextNumber } = await import('../../src/lib/inquiry');
+    expect(nextNumber('WAG', ['0001', '0142', '2001', '2050'])).toBe(2051);
+    expect(nextNumber('MAG', ['0143'])).toBe(1001);
+  });
+  it('keeps numbers inside their block', async () => {
+    const { inBlock } = await import('../../src/lib/inquiry');
+    expect(inBlock('MAG', 1001)).toBe(true);
+    expect(inBlock('MAG', 1999)).toBe(true);
+    expect(inBlock('MAG', 2000)).toBe(false);
+    expect(inBlock('WAG', 1500)).toBe(false);
+    expect(inBlock('TNT', 3000)).toBe(false);
+    expect(inBlock('TNT', 3999)).toBe(true);
+  });
+});
