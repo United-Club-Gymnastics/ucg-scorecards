@@ -164,15 +164,15 @@ export const editDetails = (meetId: string, number: string, c: Omit<CheckIn, 'nu
     categories: c.categories, byHand: c.byHand, email: c.email, updatedAt: serverTimestamp(),
   });
 
-/** The judge has written the decision on the paper: scoring is flagged. */
+/** The Rules Rep has photographed the judged form: scoring is flagged. */
 export const judgeDone = (meetId: string, number: string, by: string) =>
   updateDoc(meetDoc(meetId, 'inquiries', number), { status: 'scoring', judgeDoneAt: serverTimestamp(), judgeDoneBy: by, updatedAt: serverTimestamp() });
 
-/** Back to the judge (tapped Done by mistake). */
+/** Back to the judge (sent on by mistake, or the decision isn't clear). */
 export const backToJudge = (meetId: string, number: string) =>
   updateDoc(meetDoc(meetId, 'inquiries', number), { status: 'judge', judgeDoneAt: null, judgeDoneBy: '', updatedAt: serverTimestamp() });
 
-/** Scoring records the outcome and the summary: done. With an address, the server emails the result (once per request). */
+/** Score verification records the outcome and the summary: handled. With an address, the server emails the result (once per request). */
 export const closeInquiry = (meetId: string, number: string, o: { outcome: 'changed' | 'nochange'; oldScore: string; newScore: string; note: string; emailTo: string; by: string }) =>
   updateDoc(meetDoc(meetId, 'inquiries', number), {
     status: 'done', outcome: o.outcome, oldScore: o.outcome === 'changed' ? o.oldScore.trim().slice(0, 20) : '',
@@ -185,9 +185,13 @@ export const closeInquiry = (meetId: string, number: string, o: { outcome: 'chan
 export const sendResultAgain = (meetId: string, number: string, emailTo: string) =>
   updateDoc(meetDoc(meetId, 'inquiries', number), { emailTo, emailRequestedAt: serverTimestamp(), updatedAt: serverTimestamp() });
 
-/** Reopens a done inquiry for scoring (a mistake in the outcome). The summary stays, to edit; closing again re-sends. */
+/** Marks a handled inquiry not handled (a mistake in the outcome); its paper must be signed again. The summary stays, to edit; closing again re-sends. */
 export const reopenInquiry = (meetId: string, number: string) =>
-  updateDoc(meetDoc(meetId, 'inquiries', number), { status: 'scoring', outcome: '', oldScore: '', newScore: '', closedAt: null, closedBy: '', emailRequestedAt: null, updatedAt: serverTimestamp() });
+  updateDoc(meetDoc(meetId, 'inquiries', number), { status: 'scoring', outcome: '', oldScore: '', newScore: '', closedAt: null, closedBy: '', emailRequestedAt: null, paperSignedAt: null, paperSignedBy: '', updatedAt: serverTimestamp() });
+
+/** The end-of-session paper check: the paper form is here and signed (or not, undoing it). */
+export const signPaper = (meetId: string, number: string, signed: boolean, by: string) =>
+  updateDoc(meetDoc(meetId, 'inquiries', number), { paperSignedAt: signed ? serverTimestamp() : null, paperSignedBy: signed ? by : '', updatedAt: serverTimestamp() });
 
 /** Staff opened the videos: a later video shows as new again. */
 export const markVideosSeen = (meetId: string, number: string) =>

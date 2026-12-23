@@ -79,18 +79,25 @@ staff QR at the top (`#/i/<meet>/<number>`) and a tear-off athlete stub whose QR
   the form in. The Rules Rep scans the form, checks eligibility, confirms the video has arrived ("Video uploaded", allowed only
   once one has) or that none is wanted (not saved), finds the athlete (search of Lineups' published sheets, or by
   hand), taps the circled categories, photographs the form → status *With judge*. The judge opens the form's QR, watches any
-  videos (pause, 0.1×–1×, frame step, ±2 s, loop), writes the decision on paper and taps Done → *Needs scoring* (coral banner
-  and tab count on the queue `#/q/<meet>`). Scoring photographs the completed form, records changed/no change, closes → *Done*.
+  videos (pause, 0.1×–1×, frame step, ±2 s, loop), writes the decision on paper and hands it back.
+- **After the judge** (Julia, 2026-12-23): the Rules Rep opens the form's QR again and photographs the judged form (its scoring
+  box still blank), then sends it on → *Needs scoring* (coral banner and tab count on the queue `#/q/<meet>`). Score
+  verification works from that photo: updates ScoreFlippers, records changed/no change and a summary, marks it handled →
+  *Handled* (stored as status `done`). "Mark not handled" undoes it and clears the paper check.
+- **Paper check**: at the end of the session score verification signs each handled inquiry's paper and ticks it on the queue's
+  Paper check tab (per session, in number order; or by typing the number, or on the inquiry itself) → `paperSignedAt` /
+  `paperSignedBy`, which the rules allow only on a handled inquiry. Unticked = paper to find; inquiries not handled yet are
+  listed too. The signed paper is not photographed.
 - **Videos**: anyone with the stub uploads (≤ 500 MB; late uploads still work); stored at `inquiries/<meet>/<number>/videos/<key>/…` with a
   record in `meets/{meet}/inquiryVideos`. A video newer than the last time staff opened the videos shows as NEW.
 - The scorecard on the admin page lists inquiries filed against it; the inquiry screen shows that scorecard's photo.
-- **Result email** (Julia, 2026-12-08): closing an inquiry emails the result to whoever handed it in, from
+- **Result email** (Julia, 2026-12-08): marking an inquiry handled emails the result to whoever handed it in, from
   "UCG Nationals Inquiries" `<info@unitedclubgymnastics.org>` (replies go to info@). It holds the athlete, event, what they
-  inquired about, the result (old → new score when it changed), scoring's summary of the judge's decision (required at close)
-  and, attached, the newest photo of the completed form.
+  inquired about, the result (old → new score when it changed), scoring's summary of the judge's decision (required)
+  and, attached, the newest photo of the judged form.
   - The address: the athlete types it on the stub page (`meets/{meet}/inquiryContacts/{number}`, staff read only), or the
     rules desk types it at check-in from the form's new Email line (`inquiries.email`). The stub's wins.
-  - Scoring can untick the email at close. Closing sets `emailTo` and `emailRequestedAt`; **Send again** sets them again.
+  - Scoring can untick the email. Marking it handled sets `emailTo` and `emailRequestedAt`; **Send again** sets them again.
   - A Cloud Function in this repo (`functions/`, deployed by hand to ucg-lineups, us-central1) sends once per
     `emailRequestedAt` through Gmail SMTP, logs it to `meets/{meet}/inquiryMail` (admins), and writes `emailStatus` /
     `emailStatusFor` / `emailError` back for staff. A failure shows on the inquiry and as EMAIL FAILED in the queue.

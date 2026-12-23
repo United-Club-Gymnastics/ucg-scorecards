@@ -8,11 +8,13 @@ import type { Discipline } from '../lib/apparatus';
 import { DISCIPLINE_NAME, formatNumber, inBlock, MAX_PRINT, nextNumber, NUMBER_BLOCK, outcomeText, STATUS_LABEL, staffUrl, type Inquiry } from '../lib/inquiry';
 import { countStaffDevices, inquiriesForSheet, loadStaffCode, printedNumbers, resetStaffCode } from '../lib/inquiry-store';
 import { Queue } from './QueuePage';
+import { useUser } from './use-auth';
 import './inquiry.css';
 
 const enc = encodeURIComponent;
 
 export default function InquiriesTab({ meetId }: { meetId: string }) {
+  const user = useUser();
   const [setup, setSetup] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   return (
@@ -21,7 +23,7 @@ export default function InquiriesTab({ meetId }: { meetId: string }) {
         <a className="btn ghost" href={`${import.meta.env.BASE_URL}guides/ucg-inquiries-guide.pdf`} download>How-to guide (PDF)</a>
         <button ref={opener} type="button" className="btn ghost" aria-haspopup="dialog" onClick={() => setSetup(true)}>Setup: Staff QR &amp; print forms</button>
       </div>
-      <Queue meetId={meetId} embedded />
+      <Queue meetId={meetId} by={user?.displayName || user?.email || 'Admin'} embedded />
       {setup && <SetupDialog meetId={meetId} onClose={() => { setSetup(false); opener.current?.focus(); }} />}
     </>
   );
