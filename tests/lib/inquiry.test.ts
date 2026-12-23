@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CATEGORIES, formPhotoInfo, formPhotoPath, formUrl, hasNewVideo, isNumber, newKey, newStaffCode, outcomeText, parseFormPath,
-  parseInquiry, parseStaffPath, parseStubPath, parseVideo, queueOrder, readNumber, sizeText, staffUrl, stubUrl, videoKind, videoPath,
+  paperCheck, parseInquiry, parseStaffPath, parseStubPath, parseVideo, queueOrder, readNumber, sizeText, staffUrl, stubUrl, videoKind, videoPath,
 } from '../../src/lib/inquiry';
 
 // Invented data only.
@@ -147,5 +147,25 @@ describe('form number blocks (MAG 1xxx, WAG 2xxx, T&T 3xxx)', () => {
     expect(inBlock('WAG', 1500)).toBe(false);
     expect(inBlock('TNT', 3000)).toBe(false);
     expect(inBlock('TNT', 3999)).toBe(true);
+  });
+});
+
+describe('paper check', () => {
+  it('lists each session’s handled inquiries by number, counts the signed ones and names what is still open', () => {
+    const at = new Date('2027-04-10T18:00:00Z');
+    const s1 = { sessionId: 's1', sessionTitle: 'Session 1 – Green' };
+    const list = [
+      parseInquiry('2003', { ...s1, status: 'done' }),
+      parseInquiry('3001', { sessionId: 's10', sessionTitle: 'Session 10 – Green', status: 'done', paperSignedAt: at, paperSignedBy: 'Lee' }),
+      parseInquiry('2001', { ...s1, status: 'done', paperSignedAt: at }),
+      parseInquiry('2002', { ...s1, status: 'scoring' }),
+      parseInquiry('1001', { sessionId: 's2', sessionTitle: 'Session 2 – Green', status: 'judge' }),
+    ];
+    const r = paperCheck(list);
+    expect(r.map((s) => s.sessionId)).toEqual(['s1', 's2', 's10']);
+    expect(r[0].handled.map((i) => i.number)).toEqual(['2001', '2003']);
+    expect(r[0].signed).toBe(1);
+    expect(r[0].open.map((i) => i.number)).toEqual(['2002']);
+    expect(r[2].handled[0].paperSignedBy).toBe('Lee');
   });
 });

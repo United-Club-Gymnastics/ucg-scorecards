@@ -101,7 +101,7 @@ export const DISCIPLINE_NAME: Record<Discipline, string> = { WAG: 'WAG', MAG: 'M
 // --- the inquiry ----------------------------------------------------------------------------------------------------
 
 export type Status = 'judge' | 'scoring' | 'done';
-export const STATUS_LABEL: Record<Status, string> = { judge: 'With judge', scoring: 'Needs scoring', done: 'Done' };
+export const STATUS_LABEL: Record<Status, string> = { judge: 'With judge', scoring: 'Needs scoring', done: 'Handled' };
 
 export interface Inquiry {
   number: string;
@@ -126,6 +126,9 @@ export interface Inquiry {
   newScore: string;
   closedAt: Date | null;
   closedBy: string;
+  /** End-of-session paper check: score verification has the paper form and signed it (null = not yet). Only once handled. */
+  paperSignedAt: Date | null;
+  paperSignedBy: string;
   /** When staff last opened this inquiry's videos: a video added after it shows as new. */
   videosSeenAt: Date | null;
   /** The inquirer's email as the rules desk typed it from the paper ('' when none). The stub page can give one too
@@ -177,6 +180,8 @@ export function parseInquiry(number: string, raw: unknown): Inquiry {
     newScore: str(d.newScore, 20),
     closedAt: time(d.closedAt),
     closedBy: str(d.closedBy),
+    paperSignedAt: time(d.paperSignedAt),
+    paperSignedBy: str(d.paperSignedBy),
     videosSeenAt: time(d.videosSeenAt),
     email: str(d.email, MAX_EMAIL),
     resultNote: str(d.resultNote, MAX_NOTE),
@@ -248,6 +253,29 @@ export function queueOrder(list: Inquiry[], status: Status): Inquiry[] {
   if (status === 'scoring') return rows.sort((a, b) => t(a.judgeDoneAt) - t(b.judgeDoneAt) || a.number.localeCompare(b.number));
   if (status === 'judge') return rows.sort((a, b) => t(a.checkedInAt) - t(b.checkedInAt) || a.number.localeCompare(b.number));
   return rows.sort((a, b) => t(b.closedAt) - t(a.closedAt) || b.number.localeCompare(a.number));
+}
+
+export interface PaperSession {
+  sessionId: string;
+  title: string;
+  /** Handled inquiries, in form-number order (the order of a sorted stack of paper). */
+  handled: Inquiry[];
+  signed: number;
+  /** Still with the judge or needing scoring: the session can't be finished yet. */
+  open: Inquiry[];
+}
+
+/** The end-of-session paper check: each session's handled inquiries, and what is still open. */
+export function paperCheck(list: Inquiry[]): PaperSession[] {
+  const by = new Map<string, PaperSession>();
+  for (const i of [...list].sort((a, b) => a.number.localeCompare(b.number))) {
+    const s = by.get(i.sessionId) ?? { sessionId: i.sessionId, title: i.sessionTitle, handled: [], signed: 0, open: [] };
+    by.set(i.sessionId, s);
+    if (i.status !== 'done') { s.open.push(i); continue; }
+    s.handled.push(i);
+    if (i.paperSignedAt) s.signed++;
+  }
+  return [...by.values()].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
 }
 
 // --- files ----------------------------------------------------------------------------------------------------------
